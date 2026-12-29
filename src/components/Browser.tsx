@@ -130,9 +130,15 @@ function CopyButton({ cp, className, onCopy }: { cp: number; className: string; 
   );
 }
 
+/**
+ * One grid cell. The favorite star is mounted while the cell is hovered or favorited, and the copy button only
+ * while it is hovered: a fling mounts about a row of cells per frame, and each unmounted button was a subtree the
+ * browser had to build and lay out for nothing. Hover is tracked here, so only this cell re-renders.
+ */
 const GridCell = memo(function GridCell(p: CellProps) {
   const { cp, selected, focused, versionId, fontId, compareId, favorite, favoritesReady, actions } = p;
   const { model } = useApp();
+  const [hovered, setHovered] = useState(false);
   return (
     <div
       id={`cp-${cp}`}
@@ -143,6 +149,8 @@ const GridCell = memo(function GridCell(p: CellProps) {
       aria-posinset={p.index + 1}
       onClick={(e) => actions.click(cp, e)}
       onDoubleClick={(e) => actions.doubleClick(cp, e)}
+      onPointerEnter={() => setHovered(true)}
+      onPointerLeave={() => setHovered(false)}
       className={cn(
         "group relative flex select-none flex-col items-center justify-center gap-0.5 border-b border-r",
         selected ? cn("bg-selection", focused && "shadow-[inset_0_0_0_1.5px_var(--ring)]") : focused ? "bg-muted shadow-[inset_0_0_0_1px_var(--ring)]" : "hover:bg-accent",
@@ -150,12 +158,12 @@ const GridCell = memo(function GridCell(p: CellProps) {
     >
       {cellGlyphs(cp, 48, versionId, fontId, compareId)}
       <span className="font-mono text-[9.5px] leading-none text-muted-foreground">{uplus(cp).slice(2)}</span>
-      <span className="absolute bottom-1 right-1">{diffMark(model, cp, versionId, compareId, fontId)}</span>
+      {compareId && <span className="absolute bottom-1 right-1">{diffMark(model, cp, versionId, compareId, fontId)}</span>}
       {model.support(cp, versionId, fontId).state === "fallback" && (
         <span role="img" aria-label="Fallback box" title="Fallback box: Unifont's placeholder, not a designed glyph" className="absolute bottom-1 left-1 size-1.5 rounded-full bg-warn" />
       )}
-      <FavoriteButton cp={cp} active={favorite} ready={favoritesReady} onToggle={actions.favorite} className="absolute left-1 top-1" />
-      <CopyButton cp={cp} onCopy={actions.copy} className="absolute right-1 top-1" />
+      {(hovered || favorite) && <FavoriteButton cp={cp} active={favorite} ready={favoritesReady} onToggle={actions.favorite} className="absolute left-1 top-1" />}
+      {hovered && <CopyButton cp={cp} onCopy={actions.copy} className="absolute right-1 top-1" />}
     </div>
   );
 });
