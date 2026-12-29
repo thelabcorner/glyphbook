@@ -563,8 +563,11 @@ export function Explorer({ model }: { model: CatalogModel }) {
               <Button
                 size="sm"
                 onClick={() => {
-                  const fallback = model.versions.find((v) => v.id === "1.12.2" && v.id !== versionId) ?? model.versions.find((v) => v.profile !== model.version(versionId)!.profile);
-                  setCompareId(fallback?.id ?? model.versions[model.versions.length - 1].id);
+                  // The newest release whose font profile differs: the nearest one where the glyph data actually changes.
+                  const profile = model.version(versionId)?.profile;
+                  const newestFirst = [...model.versions].reverse();
+                  const fallback = newestFirst.find((v) => v.profile !== profile) ?? newestFirst.find((v) => v.id !== versionId);
+                  setCompareId(fallback?.id ?? newestFirst[0].id);
                 }}
               >
                 <Columns2 /> Compare

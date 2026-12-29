@@ -113,6 +113,13 @@ export async function fetchEntry(profile: Profile, path: string): Promise<Uint8A
   try {
     const res = await limit(() => fetch(profile.jarUrl, { headers: { Range: `bytes=${offset}-${offset + size - 1}` } }));
     if (res.status === 206) data = inflateEntry(new Uint8Array(await res.arrayBuffer()), method);
+    else if (res.ok) {
+      // The CDN sometimes answers a range request with the whole JAR. Keep that copy rather than downloading it again;
+      // the entry's SHA-1 check below still verifies the bytes that are used.
+      const jar = new Uint8Array(await res.arrayBuffer());
+      jars.set(profile.jarSha1, Promise.resolve(jar));
+      data = inflateEntry(jar.subarray(offset, offset + size), method);
+    }
   } catch {
     // Some browsers preflight Range requests, which the CDN rejects. Fall through.
   }

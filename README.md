@@ -49,6 +49,15 @@ npm run build
 - `--local` versions are not remembered between runs, so pass them each time. They have no asset index, so Unifont from 1.20+ is reported as *unknown*, not unsupported.
 - New provider types are not guessed. The font is marked incomplete and misses show as *unknown*.
 
+## Updates, caching and CORS
+
+- **Live site:** https://thelabcorner.github.io/mcunicodemap/ (GitHub Pages, deployed by `.github/workflows/pages.yml`).
+- **New versions appear without code changes.** `.github/workflows/update-data.yml` runs daily, indexes every manifest release the catalog lacks (`npm run index -- --releases`), commits `src/data/catalog.json` only when the data really changes, and redeploys Pages. Re-running the indexer on unchanged upstream data reproduces the committed catalog byte for byte; only the `generated` timestamp can differ, and the indexer now leaves the file alone when that is the only change.
+- **Which hosts the browser may read.** `piston-meta`, `piston-data` and `launcher.mojang.com` send `Access-Control-Allow-Origin: *`, so the page reads version metadata and client JARs directly. `resources.download.minecraft.net` (asset objects) and `unicode.org` send no CORS header, so only the indexer, which runs outside the browser, uses them. A service worker cannot change this: its cross-origin fetches obey the same rules.
+- **Range requests.** Chromium answers the page's byte-range reads with `206`. The CDN occasionally returns the whole JAR instead; the app keeps that copy and checks each entry's SHA-1 rather than downloading the JAR again. Browsers that preflight `Range` get a rejected preflight and fall back to one full download, which the service worker then keeps.
+- **Service worker** (`src/sw.ts`, Workbox via `vite-plugin-pwa`): precaches the app shell, keeps up to eight client JARs (served to later range reads from the cached copy), and serves Mojang JSON metadata stale-while-revalidate. It registers only on `https://` and `localhost`, so `file://` previews run without it. A return visit makes no Mojang JAR requests.
+- **Limits.** Only releases are indexed automatically; snapshots still need `npm run index -- <id>`. Unicode names refresh only when the scheduled job pulls a newer UCD.
+
 ## How it works
 
 `scripts/index-fonts.ts` resolves each version's fonts, then records for every code point the winning provider, shadowed providers, advance width, blankness and an appearance class. Releases with identical font data share a profile (78 releases → 22 profiles at the time of indexing).

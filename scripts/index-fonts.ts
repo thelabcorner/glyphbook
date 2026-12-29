@@ -606,6 +606,12 @@ async function main() {
     }
   }
   mkdirSync(path.dirname(OUT), { recursive: true });
+  // The timestamp is the only field that moves when nothing upstream changed. Leave the file alone then, so the scheduled job commits only real data changes.
+  const withoutStamp = (c: Catalog) => JSON.stringify({ ...c, generated: "" });
+  if (existsSync(OUT) && withoutStamp(JSON.parse(readFileSync(OUT, "utf8")) as Catalog) === withoutStamp(catalog)) {
+    console.log(`${path.relative(ROOT, OUT)} is already up to date.`);
+    return;
+  }
   writeFileSync(OUT, JSON.stringify(catalog));
   console.log(`Wrote ${path.relative(ROOT, OUT)} (${(JSON.stringify(catalog).length / 1e6).toFixed(2)} MB)`);
 }
