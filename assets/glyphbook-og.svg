@@ -1,0 +1,128 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-labelledby="title description">
+  <title id="title">Glyphbook — Minecraft Java character explorer</title>
+  <desc id="description">A dark Glyphbook workspace with a pixel-inspired glyph library, selected character details, and a string builder.</desc>
+
+  <rect width="1200" height="630" rx="22" fill="#09090b" />
+  <rect x="0.5" y="0.5" width="1199" height="629" rx="21.5" fill="none" stroke="#303036" />
+
+  <g font-family="Arial, Helvetica, sans-serif">
+    <!-- Brand and message keep the simple hierarchy of the README hero. -->
+    <text x="62" y="114" fill="#fafafa" font-size="25" font-weight="700" letter-spacing="-.5">Glyphbook</text>
+    <circle cx="64" cy="143" r="3.5" fill="#a7d18e" />
+    <text x="76" y="147" fill="#a1a1aa" font-size="12" letter-spacing="1.3">MINECRAFT JAVA  /  UNICODE</text>
+
+    <text x="60" y="252" fill="#fafafa" font-size="56" font-weight="700" letter-spacing="-2.4">Every character.</text>
+    <text x="60" y="316" fill="#b0b0ba" font-size="56" font-weight="700" letter-spacing="-2.4">In its place.</text>
+
+    <text x="64" y="376" fill="#d4d4d8" font-size="18">A field guide to Minecraft Java</text>
+    <text x="64" y="403" fill="#d4d4d8" font-size="18">font characters and Unicode glyphs.</text>
+
+    <rect x="62" y="454" width="222" height="34" rx="17" fill="#171a17" stroke="#3b4937" />
+    <circle cx="81" cy="471" r="4" fill="#a7d18e" />
+    <text x="96" y="475" fill="#d4d4d8" font-size="12" font-weight="700" letter-spacing=".8">SEARCH  /  INSPECT  /  BUILD</text>
+
+    <text x="64" y="557" fill="#71717a" font-size="13" letter-spacing=".35">thelabcorner.github.io/glyphbook</text>
+
+    <!-- Compact product illustration, reusing the README hero's zinc and sage palette. -->
+    <rect x="573" y="65" width="572" height="500" rx="13" fill="#18181b" stroke="#414149" />
+    <path d="M574 78Q574 66 586 66H1132Q1144 66 1144 78V111H574Z" fill="#27272a" />
+    <circle cx="595" cy="89" r="4" fill="#71717a" />
+    <circle cx="609" cy="89" r="4" fill="#71717a" />
+    <circle cx="623" cy="89" r="4" fill="#a7d18e" />
+    <text x="644" y="94" fill="#e4e4e7" font-size="13" font-weight="700">Glyph workspace</text>
+    <text x="1120" y="93" text-anchor="end" fill="#a1a1aa" font-size="10" letter-spacing="1.1">JAVA EDITION</text>
+
+    <!-- Library card. The tiny specimens are deliberately geometric, not game textures. -->
+    <rect x="593" y="130" width="151" height="408" rx="9" fill="#101012" stroke="#35353c" />
+    <text x="610" y="155" fill="#e4e4e7" font-size="11" font-weight="700" letter-spacing=".7">GLYPH LIBRARY</text>
+    <rect x="610" y="169" width="118" height="27" rx="5" fill="#202023" stroke="#3a3a40" />
+    <circle cx="623" cy="182.5" r="4" fill="none" stroke="#a1a1aa" stroke-width="1.2" />
+    <path d="M626 186l4 4" stroke="#a1a1aa" stroke-width="1.2" />
+    <text x="638" y="186" fill="#71717a" font-size="10">Search glyphs</text>
+
+    <rect x="610" y="207" width="33" height="33" rx="4" fill="#283329" stroke="#8fbc78" />
+    <g fill="#b3dc9c">
+      <rect x="618" y="214" width="4" height="4"/><rect x="630" y="214" width="4" height="4"/>
+      <rect x="614" y="218" width="4" height="4"/><rect x="618" y="218" width="4" height="4"/><rect x="622" y="218" width="4" height="4"/><rect x="626" y="218" width="4" height="4"/><rect x="630" y="218" width="4" height="4"/>
+      <rect x="614" y="222" width="4" height="4"/><rect x="618" y="222" width="4" height="4"/><rect x="622" y="222" width="4" height="4"/><rect x="626" y="222" width="4" height="4"/><rect x="630" y="222" width="4" height="4"/>
+      <rect x="618" y="226" width="4" height="4"/><rect x="622" y="226" width="4" height="4"/><rect x="626" y="226" width="4" height="4"/><rect x="622" y="230" width="4" height="4"/>
+    </g>
+    <rect x="652" y="207" width="33" height="33" rx="4" fill="#202023" stroke="#3a3a40" />
+    <g fill="#b4b4bc">
+      <rect x="665" y="213" width="4" height="4"/><rect x="657" y="217" width="4" height="4"/><rect x="665" y="217" width="4" height="4"/><rect x="673" y="217" width="4" height="4"/>
+      <rect x="661" y="221" width="4" height="4"/><rect x="665" y="221" width="4" height="4"/><rect x="669" y="221" width="4" height="4"/><rect x="657" y="225" width="4" height="4"/><rect x="661" y="225" width="4" height="4"/><rect x="665" y="225" width="4" height="4"/><rect x="669" y="225" width="4" height="4"/><rect x="673" y="225" width="4" height="4"/>
+    </g>
+    <rect x="694" y="207" width="33" height="33" rx="4" fill="#202023" stroke="#3a3a40" />
+    <g fill="#b4b4bc">
+      <rect x="706" y="213" width="4" height="4"/><rect x="710" y="217" width="4" height="4"/><rect x="698" y="221" width="4" height="4"/><rect x="702" y="221" width="4" height="4"/><rect x="706" y="221" width="4" height="4"/><rect x="710" y="221" width="4" height="4"/><rect x="714" y="221" width="4" height="4"/><rect x="710" y="225" width="4" height="4"/><rect x="706" y="229" width="4" height="4"/>
+    </g>
+
+    <rect x="610" y="250" width="33" height="33" rx="4" fill="#202023" stroke="#3a3a40" />
+    <g fill="#b4b4bc">
+      <rect x="614" y="258" width="4" height="4"/><rect x="618" y="254" width="4" height="4"/><rect x="622" y="254" width="4" height="4"/><rect x="626" y="254" width="4" height="4"/><rect x="630" y="258" width="4" height="4"/><rect x="618" y="262" width="4" height="4"/><rect x="622" y="262" width="4" height="4"/><rect x="626" y="262" width="4" height="4"/><rect x="622" y="266" width="4" height="4"/><rect x="622" y="270" width="4" height="4"/>
+    </g>
+    <rect x="652" y="250" width="33" height="33" rx="4" fill="#202023" stroke="#3a3a40" />
+    <g fill="#b4b4bc">
+      <rect x="665" y="255" width="4" height="4"/><rect x="657" y="259" width="4" height="4"/><rect x="661" y="259" width="4" height="4"/><rect x="665" y="259" width="4" height="4"/><rect x="669" y="259" width="4" height="4"/><rect x="673" y="259" width="4" height="4"/><rect x="657" y="263" width="4" height="4"/><rect x="665" y="263" width="4" height="4"/><rect x="673" y="263" width="4" height="4"/><rect x="661" y="267" width="4" height="4"/><rect x="669" y="267" width="4" height="4"/>
+    </g>
+    <rect x="694" y="250" width="33" height="33" rx="4" fill="#202023" stroke="#3a3a40" />
+    <g fill="#b4b4bc">
+      <rect x="698" y="258" width="4" height="4"/><rect x="702" y="258" width="4" height="4"/><rect x="706" y="258" width="4" height="4"/><rect x="710" y="258" width="4" height="4"/><rect x="714" y="258" width="4" height="4"/><rect x="698" y="262" width="4" height="4"/><rect x="714" y="262" width="4" height="4"/><rect x="698" y="266" width="4" height="4"/><rect x="714" y="266" width="4" height="4"/><rect x="698" y="270" width="4" height="4"/><rect x="714" y="270" width="4" height="4"/>
+    </g>
+
+    <rect x="610" y="293" width="33" height="33" rx="4" fill="#202023" stroke="#3a3a40" />
+    <g fill="#b4b4bc">
+      <rect x="618" y="298" width="4" height="4"/><rect x="622" y="298" width="4" height="4"/><rect x="626" y="298" width="4" height="4"/><rect x="630" y="298" width="4" height="4"/><rect x="614" y="302" width="4" height="4"/><rect x="618" y="302" width="4" height="4"/><rect x="622" y="302" width="4" height="4"/><rect x="626" y="302" width="4" height="4"/><rect x="630" y="302" width="4" height="4"/><rect x="618" y="306" width="4" height="4"/><rect x="622" y="306" width="4" height="4"/><rect x="626" y="306" width="4" height="4"/><rect x="622" y="310" width="4" height="4"/>
+    </g>
+    <rect x="652" y="293" width="33" height="33" rx="4" fill="#202023" stroke="#3a3a40" />
+    <g fill="#b4b4bc">
+      <rect x="665" y="298" width="4" height="4"/><rect x="661" y="302" width="4" height="4"/><rect x="665" y="302" width="4" height="4"/><rect x="669" y="302" width="4" height="4"/><rect x="657" y="306" width="4" height="4"/><rect x="661" y="306" width="4" height="4"/><rect x="665" y="306" width="4" height="4"/><rect x="669" y="306" width="4" height="4"/><rect x="673" y="306" width="4" height="4"/><rect x="665" y="310" width="4" height="4"/>
+    </g>
+    <rect x="694" y="293" width="33" height="33" rx="4" fill="#202023" stroke="#3a3a40" />
+    <g fill="#b4b4bc">
+      <rect x="706" y="298" width="4" height="4"/><rect x="702" y="302" width="4" height="4"/><rect x="706" y="302" width="4" height="4"/><rect x="710" y="302" width="4" height="4"/><rect x="698" y="306" width="4" height="4"/><rect x="702" y="306" width="4" height="4"/><rect x="706" y="306" width="4" height="4"/><rect x="710" y="306" width="4" height="4"/><rect x="714" y="306" width="4" height="4"/>
+    </g>
+
+    <text x="610" y="357" fill="#71717a" font-size="10" letter-spacing=".65">VANILLA FONT CATALOG</text>
+    <path d="M745 315H758V236H768" fill="none" stroke="#71717a" stroke-width="1" />
+    <path d="M764 232l5 4-5 4" fill="none" stroke="#a1a1aa" stroke-width="1.1" />
+
+    <!-- Selected glyph and Unicode code point. -->
+    <rect x="766" y="130" width="359" height="218" rx="9" fill="#101012" stroke="#35353c" />
+    <text x="785" y="155" fill="#a1a1aa" font-size="10" letter-spacing=".8">SELECTED CHARACTER</text>
+    <rect x="785" y="173" width="139" height="151" rx="7" fill="#18181b" stroke="#35353c" />
+    <g fill="#d4e8c8">
+      <rect x="827" y="194" width="11" height="11"/><rect x="871" y="194" width="11" height="11"/>
+      <rect x="816" y="205" width="11" height="11"/><rect x="827" y="205" width="11" height="11"/><rect x="838" y="205" width="11" height="11"/><rect x="849" y="205" width="11" height="11"/><rect x="860" y="205" width="11" height="11"/><rect x="871" y="205" width="11" height="11"/><rect x="882" y="205" width="11" height="11"/>
+      <rect x="816" y="216" width="11" height="11"/><rect x="827" y="216" width="11" height="11"/><rect x="838" y="216" width="11" height="11"/><rect x="849" y="216" width="11" height="11"/><rect x="860" y="216" width="11" height="11"/><rect x="871" y="216" width="11" height="11"/><rect x="882" y="216" width="11" height="11"/>
+      <rect x="827" y="227" width="11" height="11"/><rect x="838" y="227" width="11" height="11"/><rect x="849" y="227" width="11" height="11"/><rect x="860" y="227" width="11" height="11"/><rect x="871" y="227" width="11" height="11"/>
+      <rect x="838" y="238" width="11" height="11"/><rect x="849" y="238" width="11" height="11"/><rect x="860" y="238" width="11" height="11"/>
+      <rect x="849" y="249" width="11" height="11"/>
+    </g>
+    <text x="944" y="208" fill="#eeeeef" font-size="19" font-weight="700">BLACK HEART</text>
+    <text x="944" y="236" fill="#a1a1aa" font-size="13" font-family="Consolas, monospace">U+2665</text>
+    <rect x="944" y="255" width="112" height="25" rx="12.5" fill="#202023" stroke="#3a3a40" />
+    <circle cx="959" cy="267.5" r="3.5" fill="#a7d18e" />
+    <text x="970" y="271" fill="#b4b4bc" font-size="10" letter-spacing=".5">FONT SPECIMEN</text>
+    <text x="785" y="335" fill="#71717a" font-size="10" letter-spacing=".5">PIXEL DETAIL  /  CODE POINT</text>
+
+    <!-- String builder echoes the animated typing scene from the README hero. -->
+    <rect x="766" y="364" width="359" height="174" rx="9" fill="#101012" stroke="#35353c" />
+    <text x="785" y="389" fill="#e4e4e7" font-size="12" font-weight="700">String builder</text>
+    <text x="1105" y="389" text-anchor="end" fill="#a1a1aa" font-size="10" letter-spacing=".55">TYPE  /  COPY</text>
+    <rect x="785" y="404" width="321" height="85" rx="7" fill="#09090b" stroke="#3f3f46" />
+
+    <!-- Four typed pixel specimens, with the same quiet green lead glyph and caret. -->
+    <g fill="#b3dc9c">
+      <rect x="807" y="422" width="5" height="5"/><rect x="827" y="422" width="5" height="5"/><rect x="802" y="427" width="5" height="5"/><rect x="807" y="427" width="5" height="5"/><rect x="812" y="427" width="5" height="5"/><rect x="817" y="427" width="5" height="5"/><rect x="822" y="427" width="5" height="5"/><rect x="827" y="427" width="5" height="5"/><rect x="802" y="432" width="5" height="5"/><rect x="807" y="432" width="5" height="5"/><rect x="812" y="432" width="5" height="5"/><rect x="817" y="432" width="5" height="5"/><rect x="822" y="432" width="5" height="5"/><rect x="827" y="432" width="5" height="5"/><rect x="807" y="437" width="5" height="5"/><rect x="812" y="437" width="5" height="5"/><rect x="817" y="437" width="5" height="5"/><rect x="822" y="437" width="5" height="5"/><rect x="812" y="442" width="5" height="5"/>
+    </g>
+    <g fill="#eeeeef">
+      <rect x="855" y="421" width="5" height="5"/><rect x="850" y="426" width="5" height="5"/><rect x="855" y="426" width="5" height="5"/><rect x="860" y="426" width="5" height="5"/><rect x="845" y="431" width="5" height="5"/><rect x="850" y="431" width="5" height="5"/><rect x="855" y="431" width="5" height="5"/><rect x="860" y="431" width="5" height="5"/><rect x="865" y="431" width="5" height="5"/><rect x="850" y="436" width="5" height="5"/><rect x="860" y="436" width="5" height="5"/>
+      <rect x="892" y="421" width="5" height="5"/><rect x="897" y="426" width="5" height="5"/><rect x="882" y="431" width="5" height="5"/><rect x="887" y="431" width="5" height="5"/><rect x="892" y="431" width="5" height="5"/><rect x="897" y="431" width="5" height="5"/><rect x="902" y="431" width="5" height="5"/><rect x="897" y="436" width="5" height="5"/><rect x="892" y="441" width="5" height="5"/>
+      <rect x="934" y="421" width="5" height="5"/><rect x="939" y="421" width="5" height="5"/><rect x="934" y="426" width="5" height="5"/><rect x="944" y="426" width="5" height="5"/><rect x="934" y="431" width="5" height="5"/><rect x="924" y="436" width="5" height="5"/><rect x="929" y="436" width="5" height="5"/><rect x="934" y="436" width="5" height="5"/><rect x="924" y="441" width="5" height="5"/><rect x="929" y="441" width="5" height="5"/><rect x="934" y="441" width="5" height="5"/>
+    </g>
+    <rect x="964" y="420" width="2" height="30" fill="#a7d18e" />
+    <text x="801" y="474" fill="#71717a" font-size="10" font-family="Consolas, monospace">U+2665   U+2605   U+2192   U+2666</text>
+    <text x="785" y="518" fill="#71717a" font-size="10" letter-spacing=".55">BUILD A STRING FROM THE CHARACTERS YOU FIND</text>
+  </g>
+</svg>
