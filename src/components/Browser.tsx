@@ -150,11 +150,11 @@ const GridCell = memo(function GridCell(p: CellProps) {
     >
       {cellGlyphs(cp, 48, versionId, fontId, compareId)}
       <span className="font-mono text-[9.5px] leading-none text-muted-foreground">{uplus(cp).slice(2)}</span>
-      <span className="absolute left-1 top-0.5">{diffMark(model, cp, versionId, compareId, fontId)}</span>
+      <span className="absolute bottom-1 right-1">{diffMark(model, cp, versionId, compareId, fontId)}</span>
       {model.support(cp, versionId, fontId).state === "fallback" && (
         <span role="img" aria-label="Fallback box" title="Fallback box: Unifont's placeholder, not a designed glyph" className="absolute bottom-1 left-1 size-1.5 rounded-full bg-warn" />
       )}
-      <FavoriteButton cp={cp} active={favorite} ready={favoritesReady} onToggle={actions.favorite} className="absolute right-1 top-1 transition-[right] duration-150 group-hover:right-7" />
+      <FavoriteButton cp={cp} active={favorite} ready={favoritesReady} onToggle={actions.favorite} className="absolute left-1 top-1" />
       <CopyButton cp={cp} onCopy={actions.copy} className="absolute right-1 top-1" />
     </div>
   );
