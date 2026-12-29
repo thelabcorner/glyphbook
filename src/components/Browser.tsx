@@ -8,7 +8,6 @@ import { cn } from "@/utils/cn";
 import { useApp } from "./context";
 import { Glyph, WebGlyph } from "./Glyph";
 import { GlyphMenu } from "./GlyphMenu";
-import { GlyphStatesPopover } from "./GlyphStatesPopover";
 import { useFavorites } from "./Favorites";
 import { Button, Tip } from "./ui";
 import type { GlyphMenuAction } from "./GlyphMenu";
@@ -67,7 +66,6 @@ interface CellProps {
   total: number;
   selected: boolean;
   focused: boolean;
-  expanded: boolean;
   versionId: string;
   fontId: FontId;
   compareId: string | null;
@@ -133,15 +131,13 @@ function CopyButton({ cp, className, onCopy }: { cp: number; className: string; 
 }
 
 const GridCell = memo(function GridCell(p: CellProps) {
-  const { cp, selected, focused, expanded, versionId, fontId, compareId, favorite, favoritesReady, actions } = p;
+  const { cp, selected, focused, versionId, fontId, compareId, favorite, favoritesReady, actions } = p;
   const { model } = useApp();
   return (
     <div
       id={`cp-${cp}`}
       role="option"
       aria-selected={selected}
-      aria-expanded={expanded}
-      aria-controls={expanded ? "glyph-decoration-popover" : undefined}
       aria-label={`${model.name(cp).name}, ${uplus(cp)}`}
       aria-setsize={p.total}
       aria-posinset={p.index + 1}
@@ -165,7 +161,7 @@ const GridCell = memo(function GridCell(p: CellProps) {
 });
 
 const ListRow = memo(function ListRow(p: CellProps & { top: number }) {
-  const { cp, selected, focused, expanded, versionId, fontId, compareId, favorite, favoritesReady, actions, top } = p;
+  const { cp, selected, focused, versionId, fontId, compareId, favorite, favoritesReady, actions, top } = p;
   const { model } = useApp();
   const n = model.name(cp);
   const s = model.support(cp, versionId, fontId);
@@ -174,8 +170,6 @@ const ListRow = memo(function ListRow(p: CellProps & { top: number }) {
       id={`cp-${cp}`}
       role="option"
       aria-selected={selected}
-      aria-expanded={expanded}
-      aria-controls={expanded ? "glyph-decoration-popover" : undefined}
       aria-label={`${n.name}, ${uplus(cp)}`}
       aria-setsize={p.total}
       aria-posinset={p.index + 1}
@@ -218,7 +212,6 @@ export const Browser = forwardRef<BrowserHandle, BrowserProps>(function Browser(
   const [{ width, height }, setSize] = useState({ width: 800, height: 600 });
   const [scrollTop, setScrollTop] = useState(0);
   const [menu, setMenu] = useState<{cp:number;x:number;y:number}|null>(null);
-  const [decorationPopover, setDecorationPopover] = useState<{cp:number;x:number;y:number}|null>(null);
   const scrollTimer = useRef<number | undefined>(undefined);
   const pendingScroll = useRef<{key:string;top:number}|null>(null);
   const restoredKey = useRef<string | null>(null);
@@ -233,24 +226,6 @@ export const Browser = forwardRef<BrowserHandle, BrowserProps>(function Browser(
   favoritesRef.current = favorites;
 
   useImperativeHandle(ref, () => ({ focus: () => scroller.current?.focus() }), []);
-
-  useEffect(() => {
-    if (!decorationPopover) return;
-    const dismissOutside = (event: PointerEvent) => {
-      const target = event.target;
-      if (target instanceof Element && target.closest('[role="option"]')) return;
-      setDecorationPopover(null);
-    };
-    const dismissEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setDecorationPopover(null);
-    };
-    document.addEventListener("pointerdown", dismissOutside, true);
-    window.addEventListener("keydown", dismissEscape, true);
-    return () => {
-      document.removeEventListener("pointerdown", dismissOutside, true);
-      window.removeEventListener("keydown", dismissEscape, true);
-    };
-  }, [decorationPopover]);
 
   useLayoutEffect(() => {
     const el = scroller.current!;
@@ -322,7 +297,7 @@ export const Browser = forwardRef<BrowserHandle, BrowserProps>(function Browser(
     if (mod && e.key.toLowerCase() === "a") { e.preventDefault(); props.onSelectAll(); return; }
     if (e.key === "Escape" && selection.length > 1) { e.preventDefault(); e.stopPropagation(); props.onCollapseSelection(); return; }
     if (mod && e.key === " ") { e.preventDefault(); if (selected !== null) props.onToggleSelect(selected); return; }
-    if ((e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) && selected !== null) { e.preventDefault(); const r=document.getElementById(`cp-${selected}`)?.getBoundingClientRect(); if(r) { setDecorationPopover(null); setMenu({cp:selected,x:r.left,y:r.bottom}); } return; }
+    if ((e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) && selected !== null) { e.preventDefault(); const r=document.getElementById(`cp-${selected}`)?.getBoundingClientRect(); if(r) { setMenu({cp:selected,x:r.left,y:r.bottom}); } return; }
     const cur = selectedIndex;
     const page = Math.max(1, Math.floor(height / rowH) - 1) * cols;
     const moves: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -cols, ArrowDown: cols, PageUp: -page, PageDown: page };
@@ -357,8 +332,6 @@ export const Browser = forwardRef<BrowserHandle, BrowserProps>(function Browser(
       if (e.shiftKey) p.onRangeSelect(cp, additive);
       else if (additive) p.onToggleSelect(cp);
       else p.onSelect(cp);
-      const rect = e.currentTarget.getBoundingClientRect();
-      setDecorationPopover(current => current?.cp === cp ? null : { cp, x: rect.right, y: rect.top });
       scroller.current!.focus({ preventScroll: true });
       if (p.clickCopies && !e.shiftKey && !additive) p.onCopy(cp, "char");
     },
@@ -383,7 +356,6 @@ export const Browser = forwardRef<BrowserHandle, BrowserProps>(function Browser(
     total: results.length,
     selected: selectedSet.has(cp),
     focused: cp === selected,
-    expanded: decorationPopover?.cp === cp,
     versionId,
     fontId,
     compareId,
@@ -432,7 +404,7 @@ export const Browser = forwardRef<BrowserHandle, BrowserProps>(function Browser(
           scrollTimer.current = undefined;
         }, 180);
       }}
-      onContextMenu={(e) => { const item=(e.target as HTMLElement).closest<HTMLElement>("[role=option]"); if(!item)return; const cp=Number(item.id.slice(3)); if(!Number.isInteger(cp))return; e.preventDefault(); if(!selectedSet.has(cp))props.onSelect(cp); setDecorationPopover(null); setMenu({cp,x:e.clientX,y:e.clientY}); }}
+      onContextMenu={(e) => { const item=(e.target as HTMLElement).closest<HTMLElement>("[role=option]"); if(!item)return; const cp=Number(item.id.slice(3)); if(!Number.isInteger(cp))return; e.preventDefault(); if(!selectedSet.has(cp))props.onSelect(cp); setMenu({cp,x:e.clientX,y:e.clientY}); }}
       onFocus={() => {
         if (selectedIndex < 0 && results.length) props.onSelect(results[0]);
       }}
@@ -445,7 +417,6 @@ export const Browser = forwardRef<BrowserHandle, BrowserProps>(function Browser(
         else if (action === "clear-selection") props.onCollapseSelection();
         else props.onMenuAction(action, menuCps);
       }} />}
-      {decorationPopover && <GlyphStatesPopover id="glyph-decoration-popover" x={decorationPopover.x} y={decorationPopover.y} cp={decorationPopover.cp} color={color} versionId={versionId} fontId={fontId} />}
       {!grid && (
         <div role="presentation" className="sticky top-0 z-10 flex h-7 items-center border-b bg-panel pr-2 text-[11px] font-medium text-muted-foreground">
           <span className="w-24 text-center">{compareId ? "Before · after" : "In game"}</span>

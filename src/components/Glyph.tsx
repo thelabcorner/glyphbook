@@ -10,6 +10,9 @@ import { useApp, useGlyphStatus } from "./context";
 /** A line box in GUI pixels: the tallest vanilla glyph is 12 rows with its baseline at 10. */
 export const LINE = 12;
 export const BASELINE = 10;
+// Decorations sit at fixed offsets from the baseline, as in Minecraft: the strike 2.5–3.5 px above it, the underline 1–2 px below.
+const STRIKE_Y = BASELINE - 3.5;
+const UNDERLINE_Y = BASELINE + 1;
 
 // Path strings per decoded raster and placement. Rasters are immutable, and the same glyph is drawn again on every re-render.
 const pathCache = new WeakMap<Raster, Map<string, string>>();
@@ -146,8 +149,8 @@ export const Glyph = memo(function Glyph({ versionId, fontId, cp, size, classNam
       return (
         <span className={box} style={style} role="img" aria-label={`Blank glyph with decoration, advance ${advance} pixels`}>
           <svg width={size} height={size} viewBox={`0 0 ${vw} ${LINE}`} shapeRendering="crispEdges">
-            {appearance.strikethrough && <rect x={penX} y="4" width={advance} height="1" fill="currentColor" />}
-            {appearance.underlined && <rect x={penX - 1} y="8" width={advance + 1} height="1" fill="currentColor" />}
+            {appearance.strikethrough && <rect x={penX - 1} y={STRIKE_Y} width={advance + 1} height="1" fill="currentColor" />}
+            {appearance.underlined && <rect x={penX - 1} y={UNDERLINE_Y} width={advance + 1} height="1" fill="currentColor" />}
           </svg>
         </span>
       );
@@ -178,8 +181,8 @@ export const Glyph = memo(function Glyph({ versionId, fontId, cp, size, classNam
       <svg width={size} height={size} viewBox={`0 0 ${vw} ${LINE}`} shapeRendering="crispEdges" role="img" aria-label={`In-game glyph for ${isPrivateUse(cp) ? "private use character" : charOf(cp)}`}>
         <path d={rasterPath(r, x0, BASELINE - r.ascent, appearance?.italic)} fill="currentColor" />
         {appearance?.bold && <path d={rasterPath(r, x0 + 1, BASELINE - r.ascent, appearance.italic)} fill="currentColor" />}
-        {appearance?.strikethrough && <rect x={penX} y="4" width={advance} height="1" fill="currentColor" />}
-        {appearance?.underlined && <rect x={penX - 1} y="8" width={advance + 1} height="1" fill="currentColor" />}
+        {appearance?.strikethrough && <rect x={penX - 1} y={STRIKE_Y} width={advance + 1} height="1" fill="currentColor" />}
+        {appearance?.underlined && <rect x={penX - 1} y={UNDERLINE_Y} width={advance + 1} height="1" fill="currentColor" />}
       </svg>
     </span>
   );

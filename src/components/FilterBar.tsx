@@ -57,11 +57,15 @@ const STATUS_OPTIONS: { value: StatusFilter; label: string; title: string; dot?:
   { value: "all", label: "Any", title: "Every code point in scope, whatever the font does with it." },
 ];
 
-/** Segmented control for font support. Each option shows how many characters it would show. */
+/**
+ * Segmented control for font support. Each option shows how many characters it would show.
+ * An option with no characters is left out unless it is the current choice, so the bar only offers
+ * states that can match. "Any" always stays.
+ */
 export function StatusControl({ value, onChange, facets }: { value: StatusFilter; onChange: (v: StatusFilter) => void; facets: Facets }) {
   return (
     <div role="radiogroup" aria-label="Font support" className="flex h-7 shrink-0 items-center rounded-md bg-muted p-0.5">
-      {STATUS_OPTIONS.map((o) => {
+      {STATUS_OPTIONS.filter((o) => o.value === "all" || o.value === value || facets.status[o.value] > 0).map((o) => {
         const on = o.value === value;
         return (
           <Tip key={o.value} label={o.title}>
@@ -261,7 +265,7 @@ export function FilterPanel({ values, onChange, facets, versions, providers }: {
         </Section>
 
         <Section title="Character class" hint="Unicode general category">
-          <ul className="grid gap-px">
+          <ul className="grid grid-cols-[minmax(0,1fr)] gap-px">
             {CATEGORY_GROUPS.map((g) => {
               const on = values.categories.includes(g.id);
               const total = facets.categories[g.id];
@@ -295,7 +299,7 @@ export function FilterPanel({ values, onChange, facets, versions, providers }: {
               {EAST_ASIAN_SCRIPTS.every((id) => values.hideScripts.includes(id)) ? "Show East Asian" : "Hide East Asian"}
             </button>
           </div>
-          <ul className="grid gap-px">
+          <ul className="grid grid-cols-[minmax(0,1fr)] gap-px">
             {SCRIPT_GROUPS.map((g) => {
               const hidden = values.hideScripts.includes(g.id);
               const total = facets.scripts[g.id];
