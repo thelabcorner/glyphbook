@@ -69,7 +69,7 @@
   <rect width="610" height="630" fill="url(#leftShade)" />
 
   <!-- Brand and headline follow the README hero's quiet, editorial hierarchy. -->
-  <g font-family="Arial, Helvetica, sans-serif">
+  <g font-family="Arial, Helvetica, sans-serif" text-rendering="geometricPrecision">
     <use xlink:href="#book-mark" x="72" y="52" width="24" height="26" />
     <text x="110" y="69" fill="#f4f4f5" font-size="16" font-weight="700" letter-spacing="-.2">Glyphbook</text>
     <text x="110" y="86" fill="#a1a1aa" font-size="8.5" letter-spacing="1.35">MINECRAFT JAVA  /  UNICODE</text>
@@ -83,7 +83,7 @@
   </g>
 
   <!-- A restrained, square-edged window mirrors the live app's zinc UI. -->
-  <g clip-path="url(#windowClip)" font-family="Arial, Helvetica, sans-serif">
+  <g clip-path="url(#windowClip)" font-family="Arial, Helvetica, sans-serif" text-rendering="geometricPrecision">
     <rect x="548" y="94" width="610" height="452" fill="#0c0c0e" fill-opacity=".97" />
     <rect x="548" y="94" width="610" height="40" fill="#151518" />
     <path d="M548 133.5h610M548 173.5h610" stroke="#27272a" />
@@ -91,7 +91,6 @@
     <!-- Product header: version, font, and comparison controls. -->
     <use xlink:href="#grid-mark" x="565" y="107" width="13" height="13" color="#d4d4d8" />
     <text x="586" y="119" fill="#f4f4f5" font-size="11" font-weight="700">Glyphbook</text>
-    <text x="644" y="119" fill="#a1a1aa" font-size="9.5">for Minecraft</text>
     <rect x="861" y="103" width="88" height="22" rx="2" fill="#111114" stroke="#303036" />
     <text x="870" y="117" fill="#d4d4d8" font-size="9">Java 26.4.1</text>
     <path d="m938 111 3 3 3-3" fill="none" stroke="#a1a1aa" stroke-width="1" />
@@ -108,15 +107,15 @@
     <path d="M1145.5 108v2M1145.5 118v2M1139.5 114h2M1149.5 114h2" stroke="#a1a1aa" stroke-width=".8" />
 
     <!-- Search controls and view switch. -->
-    <rect x="565" y="142" width="352" height="25" rx="2" fill="#0c0c0e" stroke="#303036" />
+    <rect x="565" y="142" width="330" height="25" rx="2" fill="#0c0c0e" stroke="#303036" />
     <use xlink:href="#search-mark" x="574" y="147" width="15" height="15" color="#a1a1aa" />
     <text x="596" y="158" fill="#a1a1aa" font-size="9.2">Name, character, U+2603, \u2603, 2500–257F…</text>
-    <rect x="892" y="147" width="17" height="15" rx="2" fill="#202023" />
-    <text x="898" y="158" fill="#a1a1aa" font-size="8" font-family="Consolas, monospace">/</text>
-    <rect x="926" y="142" width="24" height="25" rx="2" fill="#1e3356" stroke="#60a5fa" />
-    <use xlink:href="#grid-mark" x="932" y="148" width="12" height="12" color="#dbeafe" />
-    <rect x="954" y="142" width="24" height="25" rx="2" fill="#111114" stroke="#303036" />
-    <path d="M960 149h12M960 153h12M960 157h12" stroke="#a1a1aa" stroke-width="1" />
+    <rect x="868" y="147" width="17" height="15" rx="2" fill="#202023" />
+    <text x="874" y="158" fill="#a1a1aa" font-size="8" font-family="Consolas, monospace">/</text>
+    <rect x="898" y="142" width="19" height="25" rx="2" fill="#1e3356" stroke="#60a5fa" />
+    <use xlink:href="#grid-mark" x="901.5" y="148" width="12" height="12" color="#dbeafe" />
+    <rect x="920" y="142" width="19" height="25" rx="2" fill="#111114" stroke="#303036" />
+    <path d="M923 149h12M923 153h12M923 157h12" stroke="#a1a1aa" stroke-width="1" />
 
     <!-- Sidebar, with the selected collection and familiar category names. -->
     <rect x="548" y="174" width="70" height="372" fill="#101012" />
@@ -128,16 +127,15 @@
     <path d="M560 219l3-2 3 2v4l-3 2-3-2z" fill="none" stroke="#a1a1aa" stroke-width="1" />
     <text x="576" y="225" fill="#a1a1aa" font-size="8">Favorites</text>
     <path d="M558 239h49" stroke="#27272a" />
-    <text x="560" y="256" fill="#71717a" font-size="6.6" font-weight="700" letter-spacing=".65">COLLECTIONS</text>
-    <text x="560" y="276" fill="#a1a1aa" font-size="8">Minecraft</text>
-    <text x="560" y="292" fill="#a1a1aa" font-size="8">Layout</text>
-    <text x="560" y="319" fill="#71717a" font-size="6.6" font-weight="700" letter-spacing=".3">ARROWS</text>
-    <text x="560" y="339" fill="#e4e4e7" font-size="8.2">All arrows</text>
-    <text x="560" y="357" fill="#a1a1aa" font-size="8">Cardinal</text>
-    <text x="560" y="373" fill="#a1a1aa" font-size="8">Double</text>
-    <text x="560" y="400" fill="#71717a" font-size="6.6" font-weight="700" letter-spacing=".4">SHAPES</text>
-    <text x="560" y="420" fill="#a1a1aa" font-size="8">Geometric</text>
-    <text x="560" y="436" fill="#a1a1aa" font-size="8">Squares</text>
+    <text x="560" y="257" fill="#71717a" font-size="7.2" font-weight="700" letter-spacing=".7">BROWSE</text>
+    <use xlink:href="#g-left" x="560" y="269" width="12" height="8" fill="#a1a1aa" />
+    <text x="578" y="278" fill="#d4d4d8" font-size="8.5">Arrows</text>
+    <rect x="560" y="291" width="10" height="10" fill="none" stroke="#a1a1aa" stroke-width="1" />
+    <text x="578" y="300" fill="#a1a1aa" font-size="8.5">Shapes</text>
+    <path d="M560 316h4v-3h4v3h3v4h-3v3h-4v-3h-4z" fill="#a1a1aa" />
+    <text x="578" y="324" fill="#a1a1aa" font-size="8.5">Hearts</text>
+    <path d="M560 340h10M565 335v10" stroke="#a1a1aa" stroke-width="1.5" />
+    <text x="578" y="347" fill="#a1a1aa" font-size="8.5">Symbols</text>
 
     <!-- Grid heading and status filters from the real browser. -->
     <text x="632" y="194" fill="#f4f4f5" font-size="11.5" font-weight="700">All arrows</text>
@@ -216,8 +214,8 @@
     <rect x="1077" y="338" width="66" height="21" rx="2" fill="#18181b" stroke="#303036" />
     <text x="1087" y="351.5" fill="#d4d4d8" font-size="8">Arrows</text>
     <rect x="955" y="373" width="126" height="29" rx="2" fill="#f4f4f5" />
-    <rect x="966" y="382" width="10" height="10" fill="none" stroke="#18181b" stroke-width="1" />
-    <path d="m968 387 2 2 4-5" fill="none" stroke="#18181b" stroke-width="1" />
+    <rect x="969" y="381" width="7" height="9" rx=".5" fill="none" stroke="#18181b" stroke-width="1" />
+    <path d="M967 384v8h7" fill="none" stroke="#18181b" stroke-width="1" />
     <text x="982" y="392" fill="#18181b" font-size="9" font-weight="700">Copy character</text>
     <rect x="1087" y="373" width="56" height="29" rx="2" fill="#18181b" stroke="#3f3f46" />
     <path d="M1097 387h8M1101 383v8" stroke="#d4d4d8" stroke-width="1.2" />
