@@ -1,115 +1,244 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-labelledby="title description">
   <title id="title">Glyphbook — Minecraft Java character explorer</title>
-  <desc id="description">A dark Glyphbook workspace with a spacious pixel glyph library, a selected character, and a string builder.</desc>
+  <desc id="description">A dark Glyphbook hero over a softly lit Minecraft lantern scene, paired with a compact view of the real glyph browser and character inspector.</desc>
   <defs>
-    <symbol id="glyph-heart" viewBox="0 0 5 5">
-      <path d="M1 0h1v1h1V0h1v1h1v2H4v1H3v1H2V4H1V3H0V1h1z" />
+    <linearGradient id="leftShade" x1="0" y1="0" x2="610" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#08090b" stop-opacity=".42" />
+      <stop offset=".58" stop-color="#08090b" stop-opacity=".25" />
+      <stop offset="1" stop-color="#08090b" stop-opacity="0" />
+    </linearGradient>
+    <clipPath id="windowClip">
+      <rect x="548" y="94" width="610" height="452" rx="4" />
+    </clipPath>
+    <symbol id="book-mark" viewBox="0 0 24 26">
+      <path d="M3 2h8c2 0 3 1 3 3v16c0-2-1-3-3-3H3z" fill="#f4f4f5" />
+      <path d="M14 5c0-2 1-3 3-3h4v16h-4c-2 0-3 1-3 3z" fill="#d4d4d8" />
+      <path d="M11 5h3v16h-3z" fill="#a1a1aa" />
+      <path d="M18 17h4v8l-2-1.5-2 1.5z" fill="#8fbe79" />
+      <path d="M4 5h6M4 8h5M17 5h2" fill="none" stroke="#27272a" stroke-width="1" />
     </symbol>
-    <symbol id="glyph-star" viewBox="0 0 5 5">
-      <g>
-        <rect x="2" y="0" width="1" height="1" />
-        <rect x="0" y="1" width="1" height="1" /><rect x="2" y="1" width="1" height="1" /><rect x="4" y="1" width="1" height="1" />
-        <rect x="1" y="2" width="3" height="1" />
-        <rect x="0" y="3" width="5" height="1" />
-        <rect x="1" y="4" width="1" height="1" /><rect x="3" y="4" width="1" height="1" />
-      </g>
+    <symbol id="grid-mark" viewBox="0 0 12 12">
+      <path d="M1 1h4v4H1zM7 1h4v4H7zM1 7h4v4H1zM7 7h4v4H7z" fill="none" stroke="currentColor" stroke-width="1.2" />
     </symbol>
-    <symbol id="glyph-arrow" viewBox="0 0 7 5">
-      <g>
-        <rect x="5" y="0" width="1" height="1" />
-        <rect x="4" y="1" width="2" height="1" />
-        <rect x="0" y="2" width="7" height="1" />
-        <rect x="4" y="3" width="2" height="1" />
-        <rect x="5" y="4" width="1" height="1" />
-      </g>
+    <symbol id="search-mark" viewBox="0 0 16 16">
+      <circle cx="6.5" cy="6.5" r="4.5" fill="none" stroke="currentColor" stroke-width="1.5" />
+      <path d="m10 10 4 4" fill="none" stroke="currentColor" stroke-width="1.5" />
     </symbol>
-    <symbol id="glyph-note" viewBox="0 0 5 5">
-      <g>
-        <rect x="2" y="0" width="2" height="1" />
-        <rect x="2" y="1" width="1" height="1" /><rect x="4" y="1" width="1" height="1" />
-        <rect x="2" y="2" width="1" height="1" />
-        <rect x="0" y="3" width="3" height="1" />
-        <rect x="0" y="4" width="3" height="1" />
-      </g>
+    <symbol id="g-left" viewBox="0 0 8 5">
+      <path d="M2 0h1v1h1v1h4v1H4v1H3V5H2V4H1V3H0V2h1V1h1z" />
+      <path d="M3 2h5v1H3z" />
     </symbol>
-    <symbol id="glyph-diamond" viewBox="0 0 5 5">
-      <path d="M2 0h1v1h1v1h1v1H4v1H3v1H2V4H1V3H0V2h1V1h1z" />
+    <symbol id="g-right" viewBox="0 0 8 5">
+      <path d="M5 0h1v1h1v1h1v1H7v1H6v1H5V4H4V3H0V2h4V1h1z" />
     </symbol>
-    <symbol id="glyph-plus" viewBox="0 0 5 5">
-      <path d="M2 0h1v2h2v1H3v2H2V3H0V2h2z" />
+    <symbol id="g-up" viewBox="0 0 5 8">
+      <path d="M2 0h1v1h1v1h1v1H4v1H3v4H2V4H1V3H0V2h1V1h1z" />
+    </symbol>
+    <symbol id="g-down" viewBox="0 0 5 8">
+      <path d="M1 0h1v4h1V5h1v1h1v1H4v1H1V7H0V6h1V5h1z" />
+    </symbol>
+    <symbol id="g-both" viewBox="0 0 9 5">
+      <path d="M2 0h1v1h1v1h1v1H4v1H3V4H2V3H0V2h2zM7 0h1v1h1v3H8v1H7V4H6V3H5V2h1V1h1z" />
+    </symbol>
+    <symbol id="g-updown" viewBox="0 0 5 9">
+      <path d="M2 0h1v1h1v1h1v1H4v1H1V3H0V2h1V1h1zM1 5h3v1h1v1H4v1H1V8H0V7h1z" />
+    </symbol>
+    <symbol id="g-nw" viewBox="0 0 7 7">
+      <path d="M0 0h4v1H2v1h2v1H2v2H1V2H0zM4 3h1v1h1v1h1v1H6v1H5V6H4z" />
+    </symbol>
+    <symbol id="g-ne" viewBox="0 0 7 7">
+      <path d="M3 0h4v4H6V2H5v2H4V2H2V1H3zM3 4h1v1h1v1h1v1H5V6H4V5H3z" />
+    </symbol>
+    <symbol id="g-se" viewBox="0 0 7 7">
+      <path d="M3 3h1v1h1v1h1v1h1v1H3V6h2V5H3V4H2V3zM0 0h1v1h1v1h1v1H2V2H1V1H0z" />
+    </symbol>
+    <symbol id="g-sw" viewBox="0 0 7 7">
+      <path d="M0 3h1v1h1v1h1v1h1v1H0V6h2V5H1V4H0zM3 0h1v1h1v1h1v1H5V2H4V1H3z" />
+    </symbol>
+    <symbol id="g-hook" viewBox="0 0 8 7">
+      <path d="M5 0h1v1h1v1h1v1H7v1H6v1H3v1H1V5h2V4h2V3h1V2H5z" />
+    </symbol>
+    <symbol id="g-loop" viewBox="0 0 8 7">
+      <path d="M2 0h4v1h1v1h1v3H7v1H6v1H2V6H1V5H0V2h1V1h1zM2 2H1v3h1v1h4V5h1V2H6V1H2z" />
     </symbol>
   </defs>
 
-  <rect width="1200" height="630" rx="20" fill="#09090b" />
-  <rect x="0.5" y="0.5" width="1199" height="629" rx="19.5" fill="none" stroke="#303036" />
+  <!-- The supplied lantern scene stays as the full-bleed setting. -->
+  <image x="0" y="0" width="1200" height="630" preserveAspectRatio="none" xlink:href="glyphbook-og-background.png" />
+  <rect width="1200" height="630" fill="#08090b" opacity=".16" />
+  <rect width="610" height="630" fill="url(#leftShade)" />
 
+  <!-- Brand and headline follow the README hero's quiet, editorial hierarchy. -->
   <g font-family="Arial, Helvetica, sans-serif">
-    <!-- Keep the brand message and restrained palette from the README hero. -->
-    <text x="62" y="113" fill="#fafafa" font-size="25" font-weight="700" letter-spacing="-.5">Glyphbook</text>
-    <circle cx="64" cy="143" r="3.5" fill="#a7d18e" />
-    <text x="76" y="147" fill="#a1a1aa" font-size="12" letter-spacing="1.2">MINECRAFT JAVA  /  UNICODE</text>
+    <use xlink:href="#book-mark" x="72" y="52" width="24" height="26" />
+    <text x="110" y="69" fill="#f4f4f5" font-size="16" font-weight="700" letter-spacing="-.2">Glyphbook</text>
+    <text x="110" y="86" fill="#a1a1aa" font-size="8.5" letter-spacing="1.35">MINECRAFT JAVA  /  UNICODE</text>
 
-    <text x="60" y="252" fill="#fafafa" font-size="56" font-weight="700" letter-spacing="-2.4">Every character.</text>
-    <text x="60" y="316" fill="#b0b0ba" font-size="56" font-weight="700" letter-spacing="-2.4">In its place.</text>
-    <text x="64" y="376" fill="#d4d4d8" font-size="18">A field guide to Minecraft Java</text>
-    <text x="64" y="403" fill="#d4d4d8" font-size="18">font characters and Unicode glyphs.</text>
-
-    <rect x="62" y="454" width="222" height="34" rx="17" fill="#171a17" stroke="#3b4937" />
-    <circle cx="81" cy="471" r="4" fill="#a7d18e" />
-    <text x="96" y="475" fill="#d4d4d8" font-size="12" font-weight="700" letter-spacing=".7">SEARCH  /  INSPECT  /  BUILD</text>
-    <text x="64" y="557" fill="#71717a" font-size="13" letter-spacing=".25">thelabcorner.github.io/glyphbook</text>
-
-    <!-- Three uncluttered panels make the product idea legible at social-card size. -->
-    <rect x="585" y="65" width="560" height="500" rx="13" fill="#18181b" stroke="#414149" />
-    <path d="M586 78Q586 66 598 66H1132Q1144 66 1144 78V111H586Z" fill="#27272a" />
-    <circle cx="607" cy="89" r="4" fill="#71717a" />
-    <circle cx="621" cy="89" r="4" fill="#71717a" />
-    <circle cx="635" cy="89" r="4" fill="#a7d18e" />
-    <text x="656" y="94" fill="#e4e4e7" font-size="13" font-weight="700">Glyphbook</text>
-    <text x="1120" y="93" text-anchor="end" fill="#a1a1aa" font-size="10" letter-spacing="1">JAVA EDITION</text>
-
-    <!-- A broader library grid; no labels compete with the glyphs. -->
-    <rect x="608" y="132" width="246" height="222" rx="9" fill="#101012" stroke="#35353c" />
-    <text x="626" y="158" fill="#e4e4e7" font-size="12" font-weight="700" letter-spacing=".45">GLYPH LIBRARY</text>
-    <rect x="626" y="171" width="210" height="27" rx="5" fill="#202023" stroke="#3a3a40" />
-    <circle cx="639" cy="184.5" r="4" fill="none" stroke="#a1a1aa" stroke-width="1.2" />
-    <path d="M642 188l4 4" stroke="#a1a1aa" stroke-width="1.2" />
-    <text x="654" y="188" fill="#71717a" font-size="11">Search by name or glyph</text>
-
-    <rect x="626" y="208" width="54" height="58" rx="6" fill="#283329" stroke="#8fbc78" />
-    <use xlink:href="#glyph-heart" x="638" y="222" width="30" height="30" fill="#b3dc9c" />
-    <rect x="697" y="208" width="54" height="58" rx="6" fill="#202023" stroke="#3a3a40" />
-    <use xlink:href="#glyph-star" x="709" y="222" width="30" height="30" fill="#b4b4bc" />
-    <rect x="768" y="208" width="54" height="58" rx="6" fill="#202023" stroke="#3a3a40" />
-    <use xlink:href="#glyph-arrow" x="774" y="226" width="42" height="30" fill="#b4b4bc" />
-
-    <rect x="626" y="278" width="54" height="58" rx="6" fill="#202023" stroke="#3a3a40" />
-    <use xlink:href="#glyph-note" x="638" y="292" width="30" height="30" fill="#b4b4bc" />
-    <rect x="697" y="278" width="54" height="58" rx="6" fill="#202023" stroke="#3a3a40" />
-    <use xlink:href="#glyph-diamond" x="709" y="292" width="30" height="30" fill="#b4b4bc" />
-    <rect x="768" y="278" width="54" height="58" rx="6" fill="#202023" stroke="#3a3a40" />
-    <use xlink:href="#glyph-plus" x="780" y="292" width="30" height="30" fill="#b4b4bc" />
-
-    <!-- One selected character, with its name and code point clearly grouped. -->
-    <rect x="870" y="132" width="255" height="222" rx="9" fill="#101012" stroke="#35353c" />
-    <text x="888" y="158" fill="#a1a1aa" font-size="10" letter-spacing=".75">SELECTED CHARACTER</text>
-    <rect x="888" y="176" width="76" height="124" rx="7" fill="#18181b" stroke="#35353c" />
-    <use xlink:href="#glyph-heart" x="896" y="191" width="60" height="60" fill="#d4e8c8" />
-    <text x="979" y="213" fill="#eeeeef" font-size="16" font-weight="700">BLACK HEART</text>
-    <text x="979" y="239" fill="#a1a1aa" font-size="13" font-family="Consolas, monospace">U+2665</text>
-    <rect x="979" y="258" width="93" height="24" rx="12" fill="#202023" stroke="#3a3a40" />
-    <circle cx="992" cy="270" r="3.5" fill="#a7d18e" />
-    <text x="1002" y="274" fill="#d4d4d8" font-size="10" font-weight="700" letter-spacing=".35">JAVA FONT</text>
-
-    <!-- The builder is a single clear row, echoing the hero's typing animation. -->
-    <rect x="608" y="374" width="517" height="164" rx="9" fill="#101012" stroke="#35353c" />
-    <text x="626" y="401" fill="#e4e4e7" font-size="13" font-weight="700">String builder</text>
-    <text x="1106" y="400" text-anchor="end" fill="#a1a1aa" font-size="10" letter-spacing=".7">TYPE  /  COPY</text>
-    <rect x="626" y="414" width="481" height="105" rx="7" fill="#09090b" stroke="#3f3f46" />
-    <use xlink:href="#glyph-heart" x="650" y="442" width="35" height="35" fill="#b3dc9c" />
-    <use xlink:href="#glyph-star" x="730" y="442" width="35" height="35" fill="#eeeeef" />
-    <use xlink:href="#glyph-arrow" x="807" y="444" width="49" height="35" fill="#eeeeef" />
-    <use xlink:href="#glyph-diamond" x="885" y="442" width="35" height="35" fill="#eeeeef" />
-    <rect x="944" y="439" width="2" height="42" fill="#a7d18e" />
+    <text x="72" y="201" fill="#fafafa" font-size="53" font-weight="700" letter-spacing="-2.1">Every character.</text>
+    <text x="72" y="263" fill="#c5c6cd" font-size="53" font-weight="700" letter-spacing="-2.1">In its place.</text>
+    <text x="75" y="319" fill="#e4e4e7" font-size="16">Explore Minecraft: Java Edition’s font characters.</text>
+    <text x="75" y="344" fill="#c4c4ca" font-size="16">Search, inspect, compare, and copy each glyph.</text>
+    <circle cx="78" cy="385" r="3.3" fill="#8fbe79" />
+    <text x="91" y="389" fill="#a1a1aa" font-size="9.5" letter-spacing="1.25">SEARCH  ·  INSPECT  ·  COMPARE  ·  COPY</text>
   </g>
+
+  <!-- A restrained, square-edged window mirrors the live app's zinc UI. -->
+  <g clip-path="url(#windowClip)" font-family="Arial, Helvetica, sans-serif">
+    <rect x="548" y="94" width="610" height="452" fill="#0c0c0e" fill-opacity=".97" />
+    <rect x="548" y="94" width="610" height="40" fill="#151518" />
+    <path d="M548 133.5h610M548 173.5h610" stroke="#27272a" />
+
+    <!-- Product header: version, font, and comparison controls. -->
+    <use xlink:href="#grid-mark" x="565" y="107" width="13" height="13" color="#d4d4d8" />
+    <text x="586" y="119" fill="#f4f4f5" font-size="11" font-weight="700">Glyphbook</text>
+    <text x="644" y="119" fill="#a1a1aa" font-size="9.5">for Minecraft</text>
+    <rect x="861" y="103" width="88" height="22" rx="2" fill="#111114" stroke="#303036" />
+    <text x="870" y="117" fill="#d4d4d8" font-size="9">Java 26.4.1</text>
+    <path d="m938 111 3 3 3-3" fill="none" stroke="#a1a1aa" stroke-width="1" />
+    <rect x="956" y="103" width="67" height="22" rx="2" fill="#111114" stroke="#303036" />
+    <text x="965" y="117" fill="#d4d4d8" font-size="9">Default</text>
+    <path d="m1011 111 3 3 3-3" fill="none" stroke="#a1a1aa" stroke-width="1" />
+    <rect x="1030" y="103" width="73" height="22" rx="2" fill="#111114" stroke="#303036" />
+    <path d="M1040 109h8v7h-8zM1043 112h8v7h-8z" fill="none" stroke="#a1a1aa" stroke-width=".9" />
+    <text x="1054" y="117" fill="#d4d4d8" font-size="9">Compare</text>
+    <rect x="1110" y="103" width="21" height="22" rx="2" fill="#111114" stroke="#303036" />
+    <text x="1117" y="118" fill="#a1a1aa" font-size="11" font-weight="700">i</text>
+    <rect x="1137" y="103" width="17" height="22" rx="2" fill="#111114" stroke="#303036" />
+    <circle cx="1145.5" cy="114" r="3.7" fill="none" stroke="#a1a1aa" stroke-width="1" />
+    <path d="M1145.5 108v2M1145.5 118v2M1139.5 114h2M1149.5 114h2" stroke="#a1a1aa" stroke-width=".8" />
+
+    <!-- Search controls and view switch. -->
+    <rect x="565" y="142" width="352" height="25" rx="2" fill="#0c0c0e" stroke="#303036" />
+    <use xlink:href="#search-mark" x="574" y="147" width="15" height="15" color="#a1a1aa" />
+    <text x="596" y="158" fill="#a1a1aa" font-size="9.2">Name, character, U+2603, \u2603, 2500–257F…</text>
+    <rect x="892" y="147" width="17" height="15" rx="2" fill="#202023" />
+    <text x="898" y="158" fill="#a1a1aa" font-size="8" font-family="Consolas, monospace">/</text>
+    <rect x="926" y="142" width="24" height="25" rx="2" fill="#1e3356" stroke="#60a5fa" />
+    <use xlink:href="#grid-mark" x="932" y="148" width="12" height="12" color="#dbeafe" />
+    <rect x="954" y="142" width="24" height="25" rx="2" fill="#111114" stroke="#303036" />
+    <path d="M960 149h12M960 153h12M960 157h12" stroke="#a1a1aa" stroke-width="1" />
+
+    <!-- Sidebar, with the selected collection and familiar category names. -->
+    <rect x="548" y="174" width="70" height="372" fill="#101012" />
+    <path d="M617.5 174v372" stroke="#27272a" />
+    <rect x="553" y="183" width="60" height="23" rx="2" fill="#1e3356" />
+    <rect x="553" y="183" width="2" height="23" fill="#60a5fa" />
+    <use xlink:href="#grid-mark" x="560" y="189" width="11" height="11" color="#dbeafe" />
+    <text x="576" y="198" fill="#e4e4e7" font-size="8.5" font-weight="700">All</text>
+    <path d="M560 219l3-2 3 2v4l-3 2-3-2z" fill="none" stroke="#a1a1aa" stroke-width="1" />
+    <text x="576" y="225" fill="#a1a1aa" font-size="8">Favorites</text>
+    <path d="M558 239h49" stroke="#27272a" />
+    <text x="560" y="256" fill="#71717a" font-size="6.6" font-weight="700" letter-spacing=".65">COLLECTIONS</text>
+    <text x="560" y="276" fill="#a1a1aa" font-size="8">Minecraft</text>
+    <text x="560" y="292" fill="#a1a1aa" font-size="8">Layout</text>
+    <text x="560" y="319" fill="#71717a" font-size="6.6" font-weight="700" letter-spacing=".3">ARROWS</text>
+    <text x="560" y="339" fill="#e4e4e7" font-size="8.2">All arrows</text>
+    <text x="560" y="357" fill="#a1a1aa" font-size="8">Cardinal</text>
+    <text x="560" y="373" fill="#a1a1aa" font-size="8">Double</text>
+    <text x="560" y="400" fill="#71717a" font-size="6.6" font-weight="700" letter-spacing=".4">SHAPES</text>
+    <text x="560" y="420" fill="#a1a1aa" font-size="8">Geometric</text>
+    <text x="560" y="436" fill="#a1a1aa" font-size="8">Squares</text>
+
+    <!-- Grid heading and status filters from the real browser. -->
+    <text x="632" y="194" fill="#f4f4f5" font-size="11.5" font-weight="700">All arrows</text>
+    <text x="691" y="194" fill="#a1a1aa" font-size="8.5" font-family="Consolas, monospace">703</text>
+    <text x="719" y="194" fill="#8f8f98" font-size="7.8">+89 hidden · show all</text>
+    <rect x="845" y="181" width="81" height="21" rx="2" fill="#111114" stroke="#303036" />
+    <text x="853" y="194" fill="#a1a1aa" font-size="7.6">Sort</text>
+    <text x="872" y="194" fill="#d4d4d8" font-size="7.6">Default order</text>
+    <path d="m918 189 3 3 3-3" fill="none" stroke="#a1a1aa" stroke-width=".9" />
+
+    <rect x="630" y="207" width="91" height="20" rx="2" fill="#151518" stroke="#303036" />
+    <circle cx="639" cy="217" r="2.2" fill="#4ade80" />
+    <text x="645" y="220" fill="#d4d4d8" font-size="8">Supported</text>
+    <text x="714" y="220" text-anchor="end" fill="#a1a1aa" font-size="7.5" font-family="Consolas, monospace">703</text>
+    <rect x="725" y="207" width="105" height="20" rx="2" fill="#151518" stroke="#303036" />
+    <circle cx="734" cy="217" r="2.2" fill="#facc15" />
+    <text x="740" y="220" fill="#d4d4d8" font-size="7.8">Fallback boxes</text>
+    <text x="824" y="220" text-anchor="end" fill="#a1a1aa" font-size="7.5" font-family="Consolas, monospace">89</text>
+    <rect x="834" y="207" width="92" height="20" rx="2" fill="#151518" stroke="#303036" />
+    <text x="843" y="220" fill="#d4d4d8" font-size="7.8">Any</text>
+    <text x="919" y="220" text-anchor="end" fill="#a1a1aa" font-size="7.5" font-family="Consolas, monospace">792</text>
+
+    <!-- Thin, square grid cells and the blue selection used by the live app. -->
+    <rect x="618" y="231" width="320" height="192" fill="#0c0c0e" />
+    <path d="M698 231v192M778 231v192M858 231v192M618 295h320M618 359h320" stroke="#27272a" stroke-width="1" />
+    <rect x="619" y="232" width="78" height="62" fill="#1e3356" />
+    <rect x="619.75" y="232.75" width="76.5" height="60.5" fill="none" stroke="#60a5fa" stroke-width="1.5" />
+    <use xlink:href="#g-left" x="642" y="249" width="32" height="20" fill="#e4e4e7" />
+    <text x="658" y="286" text-anchor="middle" fill="#bfdbfe" font-size="7.4" font-family="Consolas, monospace">2190</text>
+    <use xlink:href="#g-up" x="722" y="247" width="20" height="32" fill="#a1a1aa" />
+    <text x="738" y="286" text-anchor="middle" fill="#71717a" font-size="7.4" font-family="Consolas, monospace">2191</text>
+    <use xlink:href="#g-right" x="802" y="249" width="32" height="20" fill="#a1a1aa" />
+    <text x="818" y="286" text-anchor="middle" fill="#71717a" font-size="7.4" font-family="Consolas, monospace">2192</text>
+    <use xlink:href="#g-down" x="882" y="247" width="20" height="32" fill="#a1a1aa" />
+    <text x="898" y="286" text-anchor="middle" fill="#71717a" font-size="7.4" font-family="Consolas, monospace">2193</text>
+    <use xlink:href="#g-both" x="653" y="311" width="30" height="17" fill="#a1a1aa" />
+    <text x="658" y="350" text-anchor="middle" fill="#71717a" font-size="7.4" font-family="Consolas, monospace">2194</text>
+    <use xlink:href="#g-updown" x="729" y="306" width="18" height="31" fill="#a1a1aa" />
+    <text x="738" y="350" text-anchor="middle" fill="#71717a" font-size="7.4" font-family="Consolas, monospace">2195</text>
+    <use xlink:href="#g-nw" x="826" y="307" width="23" height="23" fill="#a1a1aa" />
+    <text x="818" y="350" text-anchor="middle" fill="#71717a" font-size="7.4" font-family="Consolas, monospace">2196</text>
+    <use xlink:href="#g-ne" x="887" y="307" width="23" height="23" fill="#a1a1aa" />
+    <text x="898" y="350" text-anchor="middle" fill="#71717a" font-size="7.4" font-family="Consolas, monospace">2197</text>
+    <use xlink:href="#g-sw" x="647" y="371" width="23" height="23" fill="#a1a1aa" />
+    <text x="658" y="414" text-anchor="middle" fill="#71717a" font-size="7.4" font-family="Consolas, monospace">2198</text>
+    <use xlink:href="#g-se" x="727" y="371" width="23" height="23" fill="#a1a1aa" />
+    <text x="738" y="414" text-anchor="middle" fill="#71717a" font-size="7.4" font-family="Consolas, monospace">2199</text>
+    <use xlink:href="#g-hook" x="805" y="371" width="26" height="23" fill="#a1a1aa" />
+    <text x="818" y="414" text-anchor="middle" fill="#71717a" font-size="7.4" font-family="Consolas, monospace">21A6</text>
+    <use xlink:href="#g-loop" x="887" y="371" width="23" height="23" fill="#a1a1aa" />
+    <text x="898" y="414" text-anchor="middle" fill="#71717a" font-size="7.4" font-family="Consolas, monospace">21A9</text>
+
+    <!-- String composer, shown as a quiet utility row rather than a card. -->
+    <path d="M618 423.5h320" stroke="#27272a" />
+    <text x="632" y="444" fill="#e4e4e7" font-size="9.5" font-weight="700">String</text>
+    <text x="925" y="444" text-anchor="end" fill="#71717a" font-size="7" letter-spacing=".7">TYPE  /  COPY</text>
+    <rect x="630" y="452" width="296" height="70" rx="2" fill="#0c0c0e" stroke="#303036" />
+    <use xlink:href="#g-left" x="644" y="465" width="22" height="14" fill="#a7d18e" />
+    <use xlink:href="#g-up" x="677" y="461" width="13" height="20" fill="#e4e4e7" />
+    <use xlink:href="#g-right" x="702" y="465" width="22" height="14" fill="#e4e4e7" />
+    <rect x="736" y="462" width="1.5" height="23" fill="#8fbe79" />
+    <text x="644" y="502" fill="#71717a" font-size="7.1" font-family="Consolas, monospace">U+2190   U+2191   U+2192</text>
+
+    <!-- The inspector mirrors the selected character pane from the app. -->
+    <rect x="940" y="134" width="218" height="412" fill="#111114" />
+    <path d="M939.5 134v412" stroke="#303036" />
+    <text x="955" y="155" fill="#f4f4f5" font-size="11" font-weight="700">LEFTWARDS ARROW</text>
+    <text x="955" y="171" fill="#a1a1aa" font-size="9" font-family="Consolas, monospace">U+2190  ·  Arrows</text>
+    <rect x="955" y="184" width="188" height="123" fill="#0c0c0e" stroke="#27272a" />
+    <path d="M967 184v123M979 184v123M991 184v123M1003 184v123M1015 184v123M1027 184v123M1039 184v123M1051 184v123M1063 184v123M1075 184v123M1087 184v123M1099 184v123M1111 184v123M1123 184v123M1135 184v123M955 196h188M955 208h188M955 220h188M955 232h188M955 244h188M955 256h188M955 268h188M955 280h188M955 292h188" stroke="#27272a" stroke-opacity=".42" stroke-width=".55" />
+    <use xlink:href="#g-left" x="1018" y="218" width="62" height="39" fill="#f4f4f5" />
+    <text x="955" y="326" fill="#a1a1aa" font-size="9">Web font: Noto</text>
+    <rect x="955" y="338" width="116" height="21" rx="2" fill="#14251a" stroke="#285438" />
+    <circle cx="964" cy="348.5" r="2.4" fill="#4ade80" />
+    <text x="971" y="351.5" fill="#bbf7d0" font-size="8">Supported · 26.4.1</text>
+    <rect x="1077" y="338" width="66" height="21" rx="2" fill="#18181b" stroke="#303036" />
+    <text x="1087" y="351.5" fill="#d4d4d8" font-size="8">Arrows</text>
+    <rect x="955" y="373" width="126" height="29" rx="2" fill="#f4f4f5" />
+    <rect x="966" y="382" width="10" height="10" fill="none" stroke="#18181b" stroke-width="1" />
+    <path d="m968 387 2 2 4-5" fill="none" stroke="#18181b" stroke-width="1" />
+    <text x="982" y="392" fill="#18181b" font-size="9" font-weight="700">Copy character</text>
+    <rect x="1087" y="373" width="56" height="29" rx="2" fill="#18181b" stroke="#3f3f46" />
+    <path d="M1097 387h8M1101 383v8" stroke="#d4d4d8" stroke-width="1.2" />
+    <text x="1109" y="392" fill="#d4d4d8" font-size="8">String</text>
+    <path d="M955 416h188" stroke="#27272a" />
+    <text x="955" y="433" fill="#a1a1aa" font-size="8" font-weight="700" letter-spacing=".6">COPY AS</text>
+    <rect x="955" y="442" width="45" height="22" rx="2" fill="#18181b" stroke="#3f3f46" />
+    <rect x="1006" y="442" width="45" height="22" rx="2" fill="#18181b" stroke="#3f3f46" />
+    <rect x="1057" y="442" width="45" height="22" rx="2" fill="#18181b" stroke="#3f3f46" />
+    <text x="977.5" y="456.5" text-anchor="middle" fill="#d4d4d8" font-size="8.5">Java</text>
+    <text x="1028.5" y="456.5" text-anchor="middle" fill="#d4d4d8" font-size="8.5">HTML</text>
+    <text x="1079.5" y="456.5" text-anchor="middle" fill="#d4d4d8" font-size="8.5">UTF-8</text>
+    <path d="M955 477h188" stroke="#27272a" />
+    <text x="955" y="495" fill="#a1a1aa" font-size="8" font-weight="700" letter-spacing=".5">MINECRAFT COLORS</text>
+    <rect x="955" y="504" width="15" height="15" fill="#f4f4f5" stroke="#3f3f46" />
+    <rect x="976" y="504" width="15" height="15" fill="#111114" stroke="#3f3f46" />
+    <rect x="997" y="504" width="15" height="15" fill="#77777f" />
+    <rect x="1018" y="504" width="15" height="15" fill="#2563eb" />
+    <rect x="1039" y="504" width="15" height="15" fill="#a855f7" />
+    <rect x="1060" y="504" width="15" height="15" fill="#ef4444" />
+    <rect x="1081" y="504" width="15" height="15" fill="#f59e0b" />
+  </g>
+  <rect x="548.5" y="94.5" width="609" height="451" rx="4" fill="none" stroke="#3f3f46" />
 </svg>
