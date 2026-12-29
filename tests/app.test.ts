@@ -1,0 +1,272 @@
+import { zipSync } from "fflate";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import raw from "../src/data/catalog.json";
+import { decodeRuns, encodeRuns } from "../src/lib/binary";
+import { CatalogModel, providerLabel } from "../src/lib/catalog";
+import { copyText } from "../src/lib/clipboard";
+import { formats, javaEscape } from "../src/lib/formats";
+import { bitmapGrid, decodeBitmapCell, decodeLegacy, decodeUnihex, isBlank } from "../src/lib/raster";
+import { computeResults, type Criteria } from "../src/lib/results";
+import { COLLECTIONS, scopeMatcher } from "../src/lib/scopes";
+import { parseQuery, textSearch } from "../src/lib/search";
+import type { Catalog, FontId } from "../src/lib/types";
+import { extract, readZip } from "../src/lib/zip";
+
+const model = new CatalogModel(raw as unknown as Catalog);
+const latest = model.versions[0].id;
+const cp = (c: string) => c.codePointAt(0)!;
+const source = (c: string, v: string, font: FontId = "default") => {
+  const s = model.support(cp(c), v, font);
+  return s.mapping ? providerLabel(model.font(v, font)!, s.mapping.provider) : s.state;
+};
+
+describe("extraction primitives", () => {
+  it("round-trips run-length encoded mappings, including half-pixel advances", () => {
+    const m = { provider: 1, shadowed: 4, blank: false, variant: 2, advance: 3.5 };
+    const t = decodeRuns(encodeRuns(new Map([[65, m], [66, m], [0x1f600, { ...m, blank: true }]])));
+    expect(t.size).toBe(3);
+    expect(t.get(66)).toEqual(m);
+    expect(t.get(0x1f600)!.blank).toBe(true);
+    expect(t.get(67)).toBeUndefined();
+  });
+
+  it("reads ZIP entries at the offsets used for range requests", () => {
+    const zip = zipSync({ "assets/minecraft/font/a.json": new TextEncoder().encode("x".repeat(500)) });
+    const [e] = readZip(zip);
+    expect(e.method).toBe(8);
+    expect(new TextDecoder().decode(extract(zip, e))).toBe("x".repeat(500));
+  });
+
+  it("measures bitmap cells by their rightmost opaque column", () => {
+    const img = { width: 16, height: 8, data: new Uint8Array(16 * 8 * 4) };
+    img.data[(2 * 16 + 3) * 4 + 3] = 255;
+    const r = decodeBitmapCell(img, 2, 1, 0, 0, 8, 7);
+    expect([r.w, r.advance]).toEqual([4, 5]);
+    expect(decodeBitmapCell(img, 2, 1, 1, 0, 8, 7).advance).toBe(1);
+  });
+
+  it("trims unihex glyphs unless a size override applies", () => {
+    const data = new Uint8Array(16).fill(0b00111000);
+    expect(decodeUnihex(data, 65, [])).toMatchObject({ w: 3, advance: 2 });
+    expect(decodeUnihex(data, 65, [{ from: 0, to: 100, left: 0, right: 7 }])).toMatchObject({ w: 8, advance: 5 });
+    expect(isBlank(decodeUnihex(new Uint8Array(16), 65, []))).toBe(true);
+  });
+
+  it("applies glyph_sizes.bin nibbles to legacy pages", () => {
+    const page = { width: 256, height: 256, data: new Uint8Array(256 * 256 * 4) };
+    expect(decodeLegacy(page, 0x25, 65, false)).toMatchObject({ w: 4, advance: 3 });
+    expect(decodeLegacy(page, 0x26, 65, false).advance).toBe(3);
+    expect(decodeLegacy(page, 0x26, 65, true).advance).toBe(3.5);
+  });
+});
+
+describe("indexed catalog", () => {
+  it("covers legacy, data-driven and unihex eras", () => {
+    for (const id of ["1.7.10", "1.8.9", "1.12.2", "1.13", "1.16.5", "1.19.4", "1.20.1", "1.21.4"]) expect(model.version(id), id).toBeDefined();
+    for (const p of model.data.profiles) for (const f of Object.values(p.fonts)) expect(f!.incomplete).toEqual([]);
+  });
+
+  it("maps basic Latin and the 4px space in every version", () => {
+    for (const v of model.versions) {
+      expect(source("A", v.id), v.id).toBe("ascii.png");
+      expect(model.support(32, v.id, "default").mapping!.advance, v.id).toBe(4);
+    }
+  });
+
+  it("defines every non-empty cell of each bitmap provider", () => {
+    for (const p of model.data.profiles)
+      for (const [id, font] of Object.entries(p.fonts) as [FontId, NonNullable<(typeof p.fonts)["default"]>][]) {
+        const table = model.table(p.id, id)!;
+        for (const provider of font.providers) {
+          // The pre-1.13 Galactic table deliberately skips empty cells.
+          if (provider.type !== "bitmap" || (provider.hardcoded && provider.file.endsWith("_sga.png"))) continue;
+          for (const c of bitmapGrid(provider.chars).rows.flat()) if (c) expect(table.get(c), `${p.assetsFrom} ${id} ${c}`).toBeDefined();
+        }
+      }
+  });
+
+  it("limits pre-1.20 versions to the BMP, except listed bitmap glyphs from 1.16", () => {
+    expect(model.support(0x1f600, "1.12.2", "default").state).toBe("unsupported");
+    expect(model.support(0x1f600, "1.19.4", "default").state).toBe("unsupported");
+    expect(source("😀", "1.20")).toBe("unifont");
+    expect(model.support(0x1f5e1, "1.19.4", "default").state).toBe("supported");
+    expect(model.support(0x1f5e1, "1.15.2", "default").state).toBe("unsupported");
+  });
+
+  it("preserves the source provider across versions", () => {
+    expect(source("☃", "1.12.2")).toBe("unicode_page");
+    expect(source("☃", "1.16.5")).toBe("nonlatin_european.png");
+    expect(source("☃", "1.20.1", "uniform")).toBe("unifont");
+    const m = model.support(cp("☃"), latest, "default").mapping!;
+    expect(m.shadowed).toBeGreaterThan(0);
+  });
+
+  it("distinguishes unsupported from unknown", () => {
+    expect(model.support(65, "99.9", "default").state).toBe("unknown");
+    expect(model.support(0xe000, latest, "default").state).toBe("unsupported");
+    expect(model.support(65, "1.12.2", "illageralt").state).toBe("unsupported");
+    const copy = structuredClone(raw) as unknown as Catalog;
+    copy.profiles[0].fonts.default!.incomplete = ['unsupported provider type "ttf"'];
+    const partial = new CatalogModel(copy);
+    expect(partial.support(0xe000, latest, "default").state).toBe("unknown");
+    expect(partial.support(65, latest, "default").state).toBe("supported");
+  });
+
+  it("agrees with a sample of the community list (mortuusars gist)", () => {
+    for (const c of "←↑→↓⇄☀☁☈⚔☠⛏❤⭐♩♪♫⚀⚅▲▶▼◀●") expect(model.support(cp(c), latest, "default").state, c).toBe("supported");
+  });
+
+  it("reports version differences", () => {
+    expect(model.diff(0x1f600, latest, "1.19.4", "default")).toBe("added");
+    expect(model.diff(0x1f600, "1.19.4", latest, "default")).toBe("removed");
+    expect(model.diff(cp('"'), latest, "1.12.2", "default")).toBe("changed"); // ascii.png was redrawn
+    expect(model.diff(65, latest, latest, "default")).toBe("same");
+    expect(model.diff(65, latest, "99.9", "default")).toBe("unknown");
+  });
+
+  it("has bundled bitmaps for every Unifont mapping", () => {
+    for (const p of model.data.profiles) {
+      const t = model.table(p.id, "default")!;
+      const providers = p.fonts.default!.providers;
+      let missing = 0;
+      for (let i = 0; i < t.starts.length; i++) {
+        const provider = providers[t.values[i].provider];
+        if (provider.type === "unihex") for (let c = t.starts[i]; c < t.ends[i]; c++) if (!model.unihexGlyph(provider.set, c)) missing++;
+      }
+      expect(missing, p.assetsFrom).toBe(0);
+    }
+  });
+});
+
+describe("search", () => {
+  it.each(["☃", "U+2603", "u+2603", "0x2603", "2603", "\\u2603", "&#9731;", "&#x2603;"])("resolves %s", (q) => {
+    expect(parseQuery(q)).toMatchObject({ kind: "exact", cps: [0x2603] });
+  });
+
+  it("joins surrogate pairs, parses ranges and splits pasted symbols", () => {
+    expect(parseQuery("\\uD83D\\uDE00")).toMatchObject({ cps: [0x1f600] });
+    expect(parseQuery("2500-257F")).toEqual({ kind: "range", from: 0x2500, to: 0x257f });
+    expect(parseQuery("★☆")).toMatchObject({ cps: [0x2605, 0x2606] });
+    expect(parseQuery(" ")).toMatchObject({ cps: [32] });
+    expect(parseQuery("face")).toMatchObject({ kind: "exact", alsoText: "face" });
+  });
+
+  it("ranks names and finds aliases", () => {
+    expect(textSearch(model, "snowman")[0]).toBe(0x2603);
+    expect(textSearch(model, "heart")[0]).toBe(0x2665);
+    expect(textSearch(model, "tick")).toContain(0x2714);
+    expect(textSearch(model, "nbsp")).toContain(0xa0);
+  });
+
+  const base: Criteria = { query: "", versionId: "1.12.2", fontId: "default", compareId: null, status: "supported", diff: "differences", scope: { type: "all" }, provider: "any", trait: "any", sort: "relevance" };
+
+  it("filters by support, counts hidden matches and never hides explicit lookups", () => {
+    const r = computeResults(model, { ...base, query: "grinning face" });
+    expect(r.cps).not.toContain(0x1f600);
+    expect(r.hidden).toBeGreaterThan(0);
+    expect(computeResults(model, { ...base, query: "U+1F600" }).cps).toEqual([0x1f600]);
+  });
+
+  it("filters by comparison", () => {
+    const r = computeResults(model, { ...base, versionId: latest, compareId: "1.19.4", diff: "added" });
+    expect(r.cps).toContain(0x1f600);
+    expect(r.cps).not.toContain(65);
+    expect(r.diffCounts!.added).toBe(r.cps.length);
+  });
+
+  it("answers inherited-key words such as constructor without throwing", () => {
+    for (const q of ["constructor", "toString", "__proto__", "hasOwnProperty"]) expect(Array.isArray(textSearch(model, q))).toBe(true);
+  });
+});
+
+describe("fast paths agree with their definitions", () => {
+  const latestId = model.versions[model.versions.length - 1].id;
+  const fontIds = Object.keys(model.data.profiles[model.versions[0].profile].fonts) as FontId[];
+  // Number of adjacent pairs that break the order `cmp` defines (cmp > 0 means out of order).
+  const outOfOrder = (xs: number[], cmp: (a: number, b: number) => number) => xs.filter((_, i) => i > 0 && cmp(xs[i - 1], xs[i]) > 0).length;
+
+  it("category() equals the full name's category for every code point", () => {
+    expect(model.universe().filter((cp) => model.category(cp) !== model.name(cp).category)).toEqual([]);
+  });
+
+  it("oldestIndexes() matches since() for each font", () => {
+    const sample = model.universe().filter((_, i) => i % 13 === 0);
+    for (const fontId of fontIds) {
+      const oldest = model.oldestIndexes(fontId);
+      const bad = sample.filter((cp) => {
+        const since = model.since(cp, fontId);
+        return oldest[cp] !== (since ? model.versions.indexOf(since) : -1);
+      });
+      expect(bad).toEqual([]);
+    }
+  });
+
+  it("scope matchers agree with the collection and category definitions", () => {
+    const sample = model.universe().filter((_, i) => i % 17 === 0);
+    const ctx = { model, versionId: latestId, fontId: "default" as FontId, favorites: new Set([0x2603]) };
+    for (const c of COLLECTIONS) {
+      const m = scopeMatcher({ type: "collection", id: c.id }, ctx);
+      expect(sample.filter((cp) => m(cp) !== c.test(cp, ctx))).toEqual([]);
+    }
+    const byCategory = scopeMatcher({ type: "category", id: "L" }, ctx);
+    expect(sample.filter((cp) => byCategory(cp) !== model.name(cp).category.startsWith("L"))).toEqual([]);
+  });
+
+  it("orders results by width, newest and name as the sort options describe", () => {
+    const criteria: Criteria = { query: "", versionId: latestId, fontId: "default", compareId: null, status: "all", diff: "all", scope: { type: "all" }, provider: "any", trait: "any", sort: "relevance" };
+    const adv = (cp: number) => model.support(cp, latestId, "default").mapping?.advance ?? -1;
+    const width = computeResults(model, { ...criteria, sort: "width" }).cps;
+    expect(outOfOrder(width, (a, b) => (adv(a) < adv(b) ? 1 : adv(a) > adv(b) ? -1 : a - b))).toBe(0);
+
+    const oldest = model.oldestIndexes("default");
+    const rank = (cp: number) => (oldest[cp] >= 0 ? oldest[cp] : 1e9);
+    const newest = computeResults(model, { ...criteria, sort: "newest" }).cps;
+    expect(outOfOrder(newest, (a, b) => rank(a) - rank(b) || a - b)).toBe(0);
+
+    const named = computeResults(model, { ...criteria, sort: "name" }).cps;
+    const nameOf = (cp: number) => model.name(cp).name;
+    expect(outOfOrder(named, (a, b) => (nameOf(a) < nameOf(b) ? -1 : nameOf(a) > nameOf(b) ? 1 : a - b))).toBe(0);
+
+    expect([...width].sort((a, b) => a - b)).toEqual([...named].sort((a, b) => a - b));
+  });
+});
+
+describe("copy values", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("escapes supplementary characters as surrogate pairs", () => {
+    expect(javaEscape("😀")).toBe("\\uD83D\\uDE00");
+    const f = Object.fromEntries(formats(0x1f600).map((x) => [x.id, x.value]));
+    expect(f).toMatchObject({ char: "😀", code: "U+1F600", js: "\\u{1F600}", python: "\\U0001F600", html: "&#x1F600;", utf8: "F0 9F 98 80" });
+    expect(JSON.parse(f.tellraw.slice("/tellraw @a ".length)).text).toBe("😀");
+  });
+
+  it("offers a provider snippet for private-use characters", () => {
+    const snippet = formats(0xe000).find((f) => f.id === "provider")!.value;
+    expect(JSON.parse(snippet).chars[0]).toBe("\ue000");
+  });
+
+  it("uses the clipboard API, then falls back to execCommand", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("navigator", { clipboard: { writeText } });
+    expect(await copyText("☃")).toBe(true);
+    expect(writeText).toHaveBeenCalledWith("☃");
+
+    const area = { value: "", style: {}, setAttribute() {}, select() {}, remove() {} };
+    vi.stubGlobal("navigator", { clipboard: { writeText: vi.fn().mockRejectedValue(new Error("denied")) } });
+    vi.stubGlobal("document", { activeElement: null, createElement: () => area, body: { appendChild() {} }, execCommand: () => true });
+    expect(await copyText("★")).toBe(true);
+    expect(area.value).toBe("★");
+  });
+});
+
+// Network test against Mojang's servers: LIVE=1 npm test
+describe.runIf(process.env.LIVE)("live assets", () => {
+  it("range-fetches and verifies each profile's ascii.png", async () => {
+    const { fetchEntry } = await import("../src/lib/assets");
+    for (const p of model.data.profiles) {
+      const data = await fetchEntry(p, "assets/minecraft/textures/font/ascii.png");
+      expect(Array.from(data.subarray(1, 4))).toEqual([80, 78, 71]);
+    }
+  }, 60_000);
+});
