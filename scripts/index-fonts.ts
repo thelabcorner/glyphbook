@@ -16,7 +16,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { PNG } from "pngjs";
 import { Writer, encodeRuns, packGz } from "../src/lib/binary";
-import { bitmapGrid, decodeBitmapCell, decodeLegacy, decodeUnihex, isBlank, signature, spaceRaster, type Rgba } from "../src/lib/raster";
+import { bitmapGrid, decodeBitmapCell, decodeLegacy, decodeUnihex, isBlank, isFallbackBox, signature, spaceRaster, type Rgba } from "../src/lib/raster";
 import { FONT_IDS, type Catalog, type FontId, type JarEntry, type Mapping, type Profile, type ProfileFont, type ProviderDef, type UnihexOverride } from "../src/lib/types";
 import { extract, readZip } from "../src/lib/zip";
 
@@ -265,6 +265,8 @@ function resolveFonts(x: Extracted): Partial<Record<FontId, ResolvedFont>> {
 
 interface Glyph {
   blank: boolean;
+  /** Unifont's hex-box placeholder, not a designed glyph. */
+  fallback: boolean;
   sig: string;
   advance: number;
 }
@@ -297,7 +299,7 @@ function loadHex(set: string, data: Uint8Array) {
   return m;
 }
 
-const toGlyph = (r: ReturnType<typeof spaceRaster>): Glyph => ({ blank: isBlank(r), sig: signature(r), advance: r.advance });
+const toGlyph = (r: ReturnType<typeof spaceRaster>): Glyph => ({ blank: isBlank(r), fallback: isFallbackBox(r), sig: signature(r), advance: r.advance });
 
 const providerCache = new Map<string, Map<number, Glyph>>();
 function enumerate(x: Extracted, p: ProviderDef, utf16: boolean, legacyRenderer: boolean, incomplete: string[]): Map<number, Glyph> {
@@ -541,7 +543,7 @@ async function main() {
           if (!sigs) variants.set(cp, (sigs = []));
           let variant = sigs.indexOf(gl.sig);
           if (variant < 0) variant = sigs.push(gl.sig) - 1;
-          map.set(cp, { provider: pi, shadowed: 0, blank: gl.blank, variant, advance: gl.advance });
+          map.set(cp, { provider: pi, shadowed: 0, blank: gl.blank, fallback: gl.fallback, variant, advance: gl.advance });
           union.add(cp);
           if (p.type === "unihex") {
             let used = usedHex.get(p.set);

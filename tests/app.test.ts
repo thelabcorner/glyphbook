@@ -4,8 +4,9 @@ import raw from "../src/data/catalog.json";
 import { decodeRuns, encodeRuns } from "../src/lib/binary";
 import { CatalogModel, providerLabel } from "../src/lib/catalog";
 import { copyText } from "../src/lib/clipboard";
+import { categoryGroup } from "../src/lib/filters";
 import { formats, javaEscape } from "../src/lib/formats";
-import { bitmapGrid, decodeBitmapCell, decodeLegacy, decodeUnihex, isBlank } from "../src/lib/raster";
+import { bitmapGrid, decodeBitmapCell, decodeLegacy, decodeUnihex, isBlank, isFallbackBox } from "../src/lib/raster";
 import { computeResults, type Criteria } from "../src/lib/results";
 import { COLLECTIONS, scopeMatcher } from "../src/lib/scopes";
 import { parseQuery, textSearch } from "../src/lib/search";
@@ -22,11 +23,12 @@ const source = (c: string, v: string, font: FontId = "default") => {
 
 describe("extraction primitives", () => {
   it("round-trips run-length encoded mappings, including half-pixel advances", () => {
-    const m = { provider: 1, shadowed: 4, blank: false, variant: 2, advance: 3.5 };
-    const t = decodeRuns(encodeRuns(new Map([[65, m], [66, m], [0x1f600, { ...m, blank: true }]])));
-    expect(t.size).toBe(3);
+    const m = { provider: 1, shadowed: 4, blank: false, fallback: false, variant: 2, advance: 3.5 };
+    const t = decodeRuns(encodeRuns(new Map([[65, m], [66, m], [0x1f600, { ...m, blank: true }], [0x1249, { ...m, fallback: true, variant: 9 }]])));
+    expect(t.size).toBe(4);
     expect(t.get(66)).toEqual(m);
     expect(t.get(0x1f600)!.blank).toBe(true);
+    expect(t.get(0x1249)).toMatchObject({ fallback: true, blank: false, variant: 9, advance: 3.5 });
     expect(t.get(67)).toBeUndefined();
   });
 
@@ -158,7 +160,7 @@ describe("search", () => {
     expect(textSearch(model, "nbsp")).toContain(0xa0);
   });
 
-  const base: Criteria = { query: "", versionId: "1.12.2", fontId: "default", compareId: null, status: "supported", diff: "differences", scope: { type: "all" }, provider: "any", trait: "any", sort: "relevance" };
+  const base: Criteria = { query: "", versionId: "1.12.2", fontId: "default", compareId: null, status: "supported", diff: "differences", scope: { type: "all" }, provider: "any", ink: "any", web: "any", overrides: "any", width: null, categories: [], since: null, sort: "relevance" };
 
   it("filters by support, counts hidden matches and never hides explicit lookups", () => {
     const r = computeResults(model, { ...base, query: "grinning face" });
@@ -180,7 +182,7 @@ describe("search", () => {
 });
 
 describe("fast paths agree with their definitions", () => {
-  const latestId = model.versions[model.versions.length - 1].id;
+  const latestId = model.versions[0].id;
   const fontIds = Object.keys(model.data.profiles[model.versions[0].profile].fonts) as FontId[];
   // Number of adjacent pairs that break the order `cmp` defines (cmp > 0 means out of order).
   const outOfOrder = (xs: number[], cmp: (a: number, b: number) => number) => xs.filter((_, i) => i > 0 && cmp(xs[i - 1], xs[i]) > 0).length;
@@ -212,22 +214,116 @@ describe("fast paths agree with their definitions", () => {
     expect(sample.filter((cp) => byCategory(cp) !== model.name(cp).category.startsWith("L"))).toEqual([]);
   });
 
-  it("orders results by width, newest and name as the sort options describe", () => {
-    const criteria: Criteria = { query: "", versionId: latestId, fontId: "default", compareId: null, status: "all", diff: "all", scope: { type: "all" }, provider: "any", trait: "any", sort: "relevance" };
+  it("orders results by width, introduction, code point and name as the sort options describe", () => {
+    const criteria: Criteria = { query: "", versionId: latestId, fontId: "default", compareId: null, status: "all", diff: "all", scope: { type: "all" }, provider: "any", ink: "any", web: "any", overrides: "any", width: null, categories: [], since: null, sort: "relevance" };
     const adv = (cp: number) => model.support(cp, latestId, "default").mapping?.advance ?? -1;
-    const width = computeResults(model, { ...criteria, sort: "width" }).cps;
-    expect(outOfOrder(width, (a, b) => (adv(a) < adv(b) ? 1 : adv(a) > adv(b) ? -1 : a - b))).toBe(0);
+    // Unmapped code points have no width; they sort last whichever way widths run.
+    const widthKey = (cp: number) => (adv(cp) < 0 ? Infinity : adv(cp));
+    const widest = computeResults(model, { ...criteria, sort: "width-desc" }).cps;
+    expect(outOfOrder(widest, (a, b) => adv(b) - adv(a) || a - b)).toBe(0);
+    const narrowest = computeResults(model, { ...criteria, sort: "width-asc" }).cps;
+    expect(outOfOrder(narrowest, (a, b) => widthKey(a) - widthKey(b) || a - b)).toBe(0);
 
     const oldest = model.oldestIndexes("default");
     const rank = (cp: number) => (oldest[cp] >= 0 ? oldest[cp] : 1e9);
     const newest = computeResults(model, { ...criteria, sort: "newest" }).cps;
     expect(outOfOrder(newest, (a, b) => rank(a) - rank(b) || a - b)).toBe(0);
+    const earliest = computeResults(model, { ...criteria, sort: "oldest" }).cps;
+    const earliestRank = (cp: number) => (oldest[cp] >= 0 ? -oldest[cp] : 1e9);
+    expect(outOfOrder(earliest, (a, b) => earliestRank(a) - earliestRank(b) || a - b)).toBe(0);
 
-    const named = computeResults(model, { ...criteria, sort: "name" }).cps;
+    const codeAsc = computeResults(model, { ...criteria, sort: "code-asc" }).cps;
+    const codeDesc = computeResults(model, { ...criteria, sort: "code-desc" }).cps;
+    expect(outOfOrder(codeAsc, (a, b) => a - b)).toBe(0);
+    expect(outOfOrder(codeDesc, (a, b) => b - a)).toBe(0);
+
     const nameOf = (cp: number) => model.name(cp).name;
+    const named = computeResults(model, { ...criteria, sort: "name-asc" }).cps;
     expect(outOfOrder(named, (a, b) => (nameOf(a) < nameOf(b) ? -1 : nameOf(a) > nameOf(b) ? 1 : a - b))).toBe(0);
+    const namedDesc = computeResults(model, { ...criteria, sort: "name-desc" }).cps;
+    expect(outOfOrder(namedDesc, (a, b) => (nameOf(a) < nameOf(b) ? 1 : nameOf(a) > nameOf(b) ? -1 : a - b))).toBe(0);
 
-    expect([...width].sort((a, b) => a - b)).toEqual([...named].sort((a, b) => a - b));
+    expect([...widest].sort((a, b) => a - b)).toEqual([...named].sort((a, b) => a - b));
+  });
+});
+
+/** A 14×16 Unifont hex box: solid frame and bars, blank top and bottom rows, digits cut out as holes. */
+function hexBox(holes: [number, number][]) {
+  const w = 14;
+  const h = 16;
+  const bits = new Uint8Array(w * h);
+  for (let y = 1; y <= 14; y++) bits.fill(1, y * w, y * w + w);
+  for (const [x, y] of holes) bits[y * w + x] = 0;
+  return { w, h, bits, scale: 0.5, ascent: 7, advance: 8 };
+}
+
+describe("fallback boxes and the filter engine", () => {
+  const latestId = model.versions[0].id;
+  const criteria: Criteria = { query: "", versionId: latestId, fontId: "default", compareId: null, status: "supported", diff: "all", scope: { type: "all" }, provider: "any", ink: "any", web: "any", overrides: "any", width: null, categories: [], since: null, sort: "relevance" };
+  const advance = (cp: number) => model.support(cp, latestId, "default").mapping!.advance;
+
+  it("recognises the hex-box placeholder by its shape, whatever the digits", () => {
+    const digits = [[3, 2], [3, 3], [3, 4], [6, 2], [6, 3], [6, 4], [9, 10], [9, 11], [9, 12], [12, 10], [12, 11], [12, 12]] as [number, number][];
+    expect(isFallbackBox(hexBox(digits))).toBe(true);
+    expect(isFallbackBox(hexBox([]))).toBe(false);
+    expect(isFallbackBox(hexBox([[3, 2]]))).toBe(false);
+    const solid = { ...hexBox([]), h: 16, bits: new Uint8Array(14 * 16).fill(1) };
+    expect(isFallbackBox(solid)).toBe(false);
+  });
+
+  it("classifies placeholders as fallback and designed glyphs as supported", () => {
+    expect(model.support(0x1249, latestId, "default").state).toBe("fallback");
+    expect(model.support(0x41, latestId, "default").state).toBe("supported");
+    expect(model.support(0x2603, latestId, "default").state).toBe("supported");
+  });
+
+  it("hides placeholders by default and lists them under their own status", () => {
+    expect(computeResults(model, criteria).cps).not.toContain(0x1249);
+    const boxes = computeResults(model, { ...criteria, status: "fallback" }).cps;
+    expect(boxes).toContain(0x1249);
+    expect(boxes.every((c) => model.support(c, latestId, "default").state === "fallback")).toBe(true);
+  });
+
+  it("keeps facet counts consistent with the list they describe", () => {
+    const supported = computeResults(model, criteria);
+    expect(supported.facets.status.supported).toBe(supported.cps.length);
+    expect(Object.values(supported.facets.categories).reduce((a, b) => a + b, 0)).toBe(supported.cps.length);
+
+    const all = computeResults(model, { ...criteria, status: "all" });
+    expect(all.cps.length).toBe(all.facets.status.all);
+    expect(all.facets.status.supported + all.facets.status.fallback + all.facets.status.unsupported + all.facets.status.unknown).toBe(all.facets.status.all);
+    expect(all.hidden).toBe(0);
+    expect(supported.hidden).toBe(all.cps.length - supported.cps.length);
+  });
+
+  it("filters by whole-pixel width and agrees with the histogram", () => {
+    const all = computeResults(model, { ...criteria, status: "all" });
+    const inRange = computeResults(model, { ...criteria, status: "all", width: { min: 5, max: 8 } });
+    expect(inRange.cps.every((c) => Math.floor(advance(c)) >= 5 && Math.floor(advance(c)) <= 8)).toBe(true);
+    expect(inRange.cps.length).toBe(all.facets.widths.slice(5, 9).reduce((a, b) => a + b, 0));
+    const open = computeResults(model, { ...criteria, status: "all", width: { min: 11, max: null } });
+    expect(open.cps.every((c) => Math.floor(advance(c)) >= 11)).toBe(true);
+  });
+
+  it("filters by character class and by introduction version", () => {
+    const letters = computeResults(model, { ...criteria, status: "all", categories: ["L"] });
+    expect(letters.cps.length).toBeGreaterThan(0);
+    expect(letters.cps.every((c) => categoryGroup(model.category(c)) === "L")).toBe(true);
+
+    const since = model.versions[10].id;
+    const index = model.versions.findIndex((v) => v.id === since);
+    const introduced = computeResults(model, { ...criteria, status: "all", since });
+    const oldest = model.oldestIndexes("default");
+    expect(introduced.cps.length).toBeGreaterThan(0);
+    expect(introduced.cps.every((c) => oldest[c] >= 0 && oldest[c] <= index)).toBe(true);
+  });
+
+  it("picks the nearest release whose font data differs for Compare", () => {
+    const picked = model.nearestOtherProfile(latestId)!;
+    const profile = model.version(latestId)!.profile;
+    expect(model.version(picked)!.profile).not.toBe(profile);
+    const distance = model.versions.findIndex((v) => v.id === picked);
+    expect(model.versions.slice(1, distance).every((v) => v.profile === profile)).toBe(true);
   });
 });
 

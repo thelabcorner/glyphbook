@@ -1,9 +1,11 @@
 import { Columns2, Grid3x3, Info, List, Menu, Moon, MousePointerClick, Search, Sun, TextCursorInput, X } from "lucide-react";
+import { ActiveFilters, FilterPanel, PANEL_DEFAULTS, SortMenu, StatusControl, type FilterValues } from "./FilterBar";
 import { memo, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { loadLocalJar, retryAssets } from "@/lib/assets";
 import { hex, providerLabel, uplus, type CatalogModel } from "@/lib/catalog";
 import { copyText } from "@/lib/clipboard";
 import { charOf, javaEscape } from "@/lib/formats";
+import { CATEGORY_GROUPS, type CategoryGroup, type Choice, type InkChoice, type WidthRange } from "@/lib/filters";
 import { computeResults, type DiffFilter, type Sort, type StatusFilter } from "@/lib/results";
 import { CATEGORIES, COLLECTIONS, COLLECTION_GROUPS, scopeLabel, type Scope } from "@/lib/scopes";
 import { FONT_IDS, type FontId } from "@/lib/types";
@@ -27,6 +29,28 @@ const FONT_LABEL: Record<FontId, string> = {
 };
 
 const UI_STATE_KEY = "glyphbook.ui.v3";
+
+const STATUSES = ["supported", "fallback", "unsupported", "unknown", "all"] as const;
+const CHOICES = ["any", "yes", "no"] as const;
+const INKS = ["any", "ink", "blank"] as const;
+const SORTS = ["relevance", "code-asc", "code-desc", "name-asc", "name-desc", "width-asc", "width-desc", "newest", "oldest", "category"] as const;
+const GROUPS = CATEGORY_GROUPS.map((g) => g.id) as readonly CategoryGroup[];
+
+/** A saved value if it is one of the allowed ones, otherwise the default. */
+const oneOf = <T extends string>(value: unknown, allowed: readonly T[], fallback: T): T => (allowed as readonly string[]).includes(value as string) ? (value as T) : fallback;
+
+function sanitizeWidth(value: unknown): WidthRange | null {
+  if (!value || typeof value !== "object") return null;
+  const { min, max } = value as { min?: unknown; max?: unknown };
+  const bound = (x: unknown) => (typeof x === "number" && Number.isFinite(x) && x >= 0 && x <= 64 ? Math.round(x) : null);
+  const lo = bound(min);
+  const hi = bound(max);
+  if ((lo === null && hi === null) || (lo !== null && hi !== null && lo > hi)) return null;
+  return { min: lo, max: hi };
+}
+
+/** Sort values saved before sorts had directions. */
+const LEGACY_SORT: Record<string, Sort> = { code: "code-asc", name: "name-asc", width: "width-desc", newest: "newest" };
 type UiSnapshot = {
   version: 3;
   versionId: string;
@@ -40,7 +64,14 @@ type UiSnapshot = {
   status: StatusFilter;
   diff: DiffFilter;
   provider: string;
-  trait: "any" | "blank" | "combining" | "wide" | "noweb";
+  ink: InkChoice;
+  web: Choice;
+  overrides: Choice;
+  width: WidthRange | null;
+  categories: string[];
+  since: string | null;
+  /** Schema v3 before the filter panel. Read once to migrate, never written. */
+  trait?: string;
   sort: Sort;
   view: "grid" | "list";
   clickCopies: boolean;
@@ -214,13 +245,7 @@ const HeaderControls = memo(function HeaderControls({ model, versionId, fontId, 
         ) : (
           <Button
             size="sm"
-            onClick={() => {
-              // The newest release whose font profile differs: the nearest one where the glyph data actually changes.
-              const profile = model.version(versionId)?.profile;
-              const newestFirst = [...model.versions].reverse();
-              const fallback = newestFirst.find((v) => v.profile !== profile) ?? newestFirst.find((v) => v.id !== versionId);
-              onCompare(fallback?.id ?? newestFirst[0].id);
-            }}
+            onClick={() => onCompare(model.nearestOtherProfile(versionId) ?? versionId)}
           >
             <Columns2 /> Compare
           </Button>
@@ -258,11 +283,36 @@ export function Explorer({ model }: { model: CatalogModel }) {
   const [appearanceLight, setAppearanceLight] = useState(() => saved.appearanceLight === true);
   const [query, setQuery] = useState(() => typeof saved.query === "string" ? saved.query.slice(0, 512) : "");
   const [scope, setScope] = useState<Scope>(init.scope);
-  const [status, setStatus] = useState<StatusFilter>(() => ["supported", "unsupported", "unknown", "all"].includes(saved.status ?? "") ? saved.status! : "supported");
+  const [status, setStatus] = useState<StatusFilter>(() => oneOf(saved.status, STATUSES, "supported"));
   const [diff, setDiff] = useState<DiffFilter>(() => ["differences", "added", "removed", "changed", "all"].includes(saved.diff ?? "") ? saved.diff! : "differences");
   const [provider, setProvider] = useState(() => typeof saved.provider === "string" ? saved.provider : "any");
-  const [trait, setTrait] = useState<"any" | "blank" | "combining" | "wide" | "noweb">(() => ["any", "blank", "combining", "wide", "noweb"].includes(saved.trait ?? "") ? saved.trait! : "any");
-  const [sort, setSort] = useState<Sort>(() => ["relevance", "code", "name", "width", "newest"].includes(saved.sort ?? "") ? saved.sort! : "relevance");
+  // Schema v3 had one "trait" choice. Its values map onto the first-class filters below.
+  const legacyTrait = typeof saved.trait === "string" ? saved.trait : undefined;
+  const [ink, setInk] = useState<InkChoice>(() => oneOf(saved.ink, INKS, legacyTrait === "blank" ? "blank" : "any"));
+  const [web, setWeb] = useState<Choice>(() => oneOf(saved.web, CHOICES, legacyTrait === "noweb" ? "no" : "any"));
+  const [overrides, setOverrides] = useState<Choice>(() => oneOf(saved.overrides, CHOICES, "any"));
+  const [width, setWidth] = useState<WidthRange | null>(() => sanitizeWidth(saved.width) ?? (legacyTrait === "wide" ? { min: 10, max: null } : null));
+  const [categories, setCategories] = useState<CategoryGroup[]>(() => {
+    if (Array.isArray(saved.categories)) return saved.categories.filter((g): g is CategoryGroup => GROUPS.includes(g as CategoryGroup));
+    return legacyTrait === "combining" ? ["M"] : [];
+  });
+  const [since, setSince] = useState<string | null>(() => (typeof saved.since === "string" && model.version(saved.since) ? saved.since : null));
+  const [sort, setSort] = useState<Sort>(() => {
+    const raw = typeof saved.sort === "string" ? (LEGACY_SORT[saved.sort] ?? saved.sort) : undefined;
+    return oneOf(raw, SORTS, "relevance");
+  });
+  const filterValues: FilterValues = useMemo(() => ({ status, ink, web, overrides, width, categories, since, provider, sort }), [status, ink, web, overrides, width, categories, since, provider, sort]);
+  const patchFilters = useCallback((patch: Partial<FilterValues>) => {
+    if (patch.status !== undefined) setStatus(patch.status);
+    if (patch.ink !== undefined) setInk(patch.ink);
+    if (patch.web !== undefined) setWeb(patch.web);
+    if (patch.overrides !== undefined) setOverrides(patch.overrides);
+    if (patch.width !== undefined) setWidth(patch.width);
+    if (patch.categories !== undefined) setCategories(patch.categories);
+    if (patch.since !== undefined) setSince(patch.since);
+    if (patch.provider !== undefined) setProvider(patch.provider);
+    if (patch.sort !== undefined) setSort(patch.sort);
+  }, []);
   const [view, setView] = useState<"grid" | "list">(() => saved.view === "list" || (!saved.version && stored("view") === "list") ? "list" : "grid");
   const [clickCopies, setClickCopies] = useState(() => typeof saved.clickCopies === "boolean" ? saved.clickCopies : true);
   const [dark, setDark] = useState(() => typeof saved.dark === "boolean" ? saved.dark : (stored("theme") ?? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")) === "dark");
@@ -304,11 +354,14 @@ export function Explorer({ model }: { model: CatalogModel }) {
   // Favorites shape the results only in the Favorites scope, so starring a glyph elsewhere does not recompute them.
   const favoriteCps = scope.type === "favorites" ? favorites.cps : undefined;
   const results = useMemo(
-    () => computeResults(model, { query: deferredQuery, versionId, fontId, compareId, status, diff, scope, provider, favoriteCps, trait, sort }),
-    [model, deferredQuery, versionId, fontId, compareId, status, diff, scope, provider, favoriteCps, trait, sort],
+    () => computeResults(model, { query: deferredQuery, versionId, fontId, compareId, status, diff, scope, provider, favoriteCps, ink, web, overrides, width, categories, since, sort }),
+    [model, deferredQuery, versionId, fontId, compareId, status, diff, scope, provider, favoriteCps, ink, web, overrides, width, categories, since, sort],
   );
 
-  const scrollKey = useMemo(() => JSON.stringify([scope, deferredQuery, versionId, fontId, compareId, status, diff, provider, trait, sort, view]), [scope, deferredQuery, versionId, fontId, compareId, status, diff, provider, trait, sort, view]);
+  const scrollKey = useMemo(
+    () => JSON.stringify([scope, deferredQuery, versionId, fontId, compareId, status, diff, provider, ink, web, overrides, width, categories, since, sort, view]),
+    [scope, deferredQuery, versionId, fontId, compareId, status, diff, provider, ink, web, overrides, width, categories, since, sort, view],
+  );
   const rememberScroll = useCallback((key: string, top: number) => {
     const next = { ...scrollPositionsRef.current };
     delete next[key];
@@ -423,7 +476,12 @@ export function Explorer({ model }: { model: CatalogModel }) {
     status,
     diff,
     provider,
-    trait,
+    ink,
+    web,
+    overrides,
+    width,
+    categories,
+    since,
     sort,
     view,
     clickCopies,
@@ -439,7 +497,7 @@ export function Explorer({ model }: { model: CatalogModel }) {
     scrollPositions,
     sidebarScroll,
     inspectorScroll,
-  } satisfies UiSnapshot), [versionId, compareId, fontId, selected, selectedCps, selectionAnchor, query, scope, status, diff, provider, trait, sort, view, clickCopies, dark, glyphColor, appearanceDraft, appearanceEffects, appearanceLight, text, composer, expandedSections, sidebarFilter, scrollPositions, sidebarScroll, inspectorScroll]);
+  } satisfies UiSnapshot), [versionId, compareId, fontId, selected, selectedCps, selectionAnchor, query, scope, status, diff, provider, ink, web, overrides, width, categories, since, sort, view, clickCopies, dark, glyphColor, appearanceDraft, appearanceEffects, appearanceLight, text, composer, expandedSections, sidebarFilter, scrollPositions, sidebarScroll, inspectorScroll]);
   const snapshotRef = useRef(snapshotJson);
   snapshotRef.current = snapshotJson;
   useEffect(() => {
@@ -529,11 +587,10 @@ export function Explorer({ model }: { model: CatalogModel }) {
 
   const versionOptions = useMemo(() => model.versions.map((v) => ({ value: v.id, label: v.id, detail: v.date.slice(0, 4) })), [model]);
 
+  // Back to the default view: supported glyphs, nothing narrowed. Sort order and the scope are not filters.
   const clearFilters = () => {
-    setStatus("all");
+    patchFilters({ ...PANEL_DEFAULTS, status: "supported" });
     setDiff("all");
-    setProvider("any");
-    setTrait("any");
     setScope({ type: "all" });
   };
   const closeSheet = useCallback(() => setSheet(false), []);
@@ -634,7 +691,7 @@ export function Explorer({ model }: { model: CatalogModel }) {
           <aside ref={sidebarScroller} onScroll={e => rememberPanelScroll("sidebar", e.currentTarget.scrollTop)} className="hidden w-[204px] shrink-0 overflow-y-auto border-r bg-panel md:block">{sidebar}</aside>
 
           <main className="flex min-w-0 flex-1 flex-col">
-            {/* filter bar */}
+            {/* results bar */}
             <div className="flex h-10 shrink-0 items-center gap-2 overflow-x-auto border-b px-2">
               <span className="whitespace-nowrap text-xs font-semibold">{deferredQuery ? "Results" : scopeLabel(scope, model)}</span>
               <span className="whitespace-nowrap font-mono text-[11px] text-muted-foreground" aria-live="polite">
@@ -646,69 +703,13 @@ export function Explorer({ model }: { model: CatalogModel }) {
                   in {scopeLabel(scope, model)} <X className="size-3" />
                 </button>
               )}
-              {deferredQuery && results.hidden > 0 && (
-                <button type="button" onClick={() => setStatus("all")} className="whitespace-nowrap text-[11px] text-muted-foreground underline hover:text-foreground">
-                  +{results.hidden.toLocaleString("en-US")} not {status} in {versionId}
+              {results.hidden > 0 && (
+                <button type="button" onClick={() => setStatus("all")} title={`Hidden by the “${status}” support filter. Show every code point in scope.`} className="whitespace-nowrap text-[11px] text-muted-foreground underline underline-offset-2 hover:text-foreground">
+                  +{results.hidden.toLocaleString("en-US")} hidden · show all
                 </button>
               )}
               <div className="ml-auto flex items-center gap-2">
-                {results.exact ? (
-                  <span className="whitespace-nowrap text-[11px] text-muted-foreground">Direct lookup · filters off</span>
-                ) : (
-                  <>
-                    {compareId ? (
-                      <Segmented
-                        label="Difference"
-                        value={diff}
-                        onChange={setDiff}
-                        options={[
-                          ["differences", "Differences"],
-                          ["added", `+ ${results.diffCounts?.added.toLocaleString("en-US") ?? ""}`, `Added since ${compareId}`],
-                          ["removed", `− ${results.diffCounts?.removed.toLocaleString("en-US") ?? ""}`, `Removed since ${compareId}`],
-                          ["changed", `~ ${results.diffCounts?.changed.toLocaleString("en-US") ?? ""}`, "Looks or measures differently"],
-                          ["all", "All"],
-                        ]}
-                      />
-                    ) : (
-                      <Select
-                        label="Support filter"
-                        value={status}
-                        onChange={(v) => setStatus(v as StatusFilter)}
-                        options={[
-                          { value: "supported", label: "Supported" },
-                          { value: "unsupported", label: "Unsupported" },
-                          { value: "unknown", label: "Unknown" },
-                          { value: "all", label: "Any support" },
-                        ]}
-                      />
-                    )}
-                    <Select label="Provider filter" value={provider} onChange={setProvider} options={[{ value: "any", label: "Any source" }, ...providers.map((p) => ({ value: p, label: p }))]} />
-                    <Select
-                      label="Trait filter"
-                      value={trait}
-                      onChange={(v) => setTrait(v as typeof trait)}
-                      options={[
-                        { value: "any", label: "Any trait" },
-                        { value: "blank", label: "Blank / invisible" },
-                        { value: "combining", label: "Combining" },
-                        { value: "wide", label: "Wide (> 9 px)" },
-                        { value: "noweb", label: "No web glyph" },
-                      ]}
-                    />
-                    <Select
-                      label="Sort order"
-                      value={sort}
-                      onChange={(v) => setSort(v as Sort)}
-                      options={[
-                        { value: "relevance", label: deferredQuery ? "Best match" : "Default order" },
-                        { value: "code", label: "Code point" },
-                        { value: "name", label: "Name" },
-                        { value: "width", label: "Widest" },
-                        { value: "newest", label: "Newest support" },
-                      ]}
-                    />
-                  </>
-                )}
+                {results.exact && <span className="whitespace-nowrap text-[11px] text-muted-foreground">Direct lookup · filters off</span>}
                 <Segmented
                   label="Layout"
                   value={view}
@@ -725,6 +726,33 @@ export function Explorer({ model }: { model: CatalogModel }) {
                 </Tip>
               </div>
             </div>
+
+            {/* filter bar */}
+            {!results.exact && (
+              <div className="flex shrink-0 flex-wrap items-center gap-2 border-b px-2 py-1.5">
+                {compareId ? (
+                  <Segmented
+                    label="Difference"
+                    value={diff}
+                    onChange={setDiff}
+                    options={[
+                      ["differences", "Differences"],
+                      ["added", `+ ${results.diffCounts?.added.toLocaleString("en-US") ?? ""}`, `Added since ${compareId}`],
+                      ["removed", `− ${results.diffCounts?.removed.toLocaleString("en-US") ?? ""}`, `Removed since ${compareId}`],
+                      ["changed", `~ ${results.diffCounts?.changed.toLocaleString("en-US") ?? ""}`, "Looks or measures differently"],
+                      ["all", "All"],
+                    ]}
+                  />
+                ) : (
+                  <StatusControl value={status} onChange={setStatus} facets={results.facets} />
+                )}
+                <FilterPanel values={filterValues} onChange={patchFilters} facets={results.facets} versions={model.versions} providers={providers} />
+                <ActiveFilters values={filterValues} onChange={patchFilters} />
+                <div className="ml-auto flex items-center gap-2">
+                  <SortMenu value={sort} onChange={setSort} searching={!!deferredQuery} />
+                </div>
+              </div>
+            )}
 
             <div className="relative min-h-0 flex-1">
               <Browser
@@ -759,6 +787,7 @@ export function Explorer({ model }: { model: CatalogModel }) {
                   </p>
                   <div className="flex gap-2">
                     {scope.type === "favorites" && !favorites.cps.length ? <Button onClick={() => setScope({type:"all"})}>Browse all characters</Button> : <Button onClick={clearFilters}>Clear filters</Button>}
+                    {results.hidden > 0 && status !== "all" && <Button variant="ghost" onClick={() => setStatus("all")}>Show {results.hidden.toLocaleString("en-US")} hidden</Button>}
                     {query && (
                       <Button variant="ghost" onClick={() => setQuery("")}>
                         Clear search

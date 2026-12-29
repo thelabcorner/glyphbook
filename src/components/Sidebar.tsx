@@ -7,7 +7,7 @@ import { cn } from "@/utils/cn";
 
 const ICONS: Record<string, LucideIcon> = { all: LayoutGrid, favorites: Star, pixel: Grid3X3, arrows: ArrowRight, "arrows-basic": MoveUpRight, "arrows-double": ArrowLeftRight, "arrows-hooked": CornerUpRight, "arrows-math": Workflow, box: Blocks, blocks: Blocks, braille: Hash, shapes: Shapes, squares: Blocks, triangles: Triangle, circles: Circle, diamonds: Diamond, stars: Star, hearts: Heart, weather: CloudSun, music: Music2, math: Sigma, currency: Coins, tools: Pickaxe, warning: AlertTriangle, zodiac: Sparkles, chess: ChessKing, cards: Club, dice: Dices, dominoes: GalleryVerticalEnd, enclosed: Hash, fractions: Sigma, spaces: Space, pua: KeyRound, L: Type, M: Combine, N: Hash, P: Quote, S: Shapes, Z: Space, C: Braces };
 
-/** Supported code points per Unicode block, from run lengths. */
+/** Designed (supported) code points per Unicode block, from run lengths. Fallback boxes are not glyphs the font has, so they are not counted. */
 function blockCounts(model: CatalogModel, versionId: string, fontId: FontId) {
   const counts = new Array<number>(model.data.blocks.length).fill(0);
   const profile = model.version(versionId)?.profile;
@@ -16,6 +16,7 @@ function blockCounts(model: CatalogModel, versionId: string, fontId: FontId) {
   let b = 0;
   const blocks = model.data.blocks;
   for (let i = 0; i < t.starts.length; i++) {
+    if (t.values[i].fallback) continue;
     let from = t.starts[i];
     const to = t.ends[i];
     while (from < to && b < blocks.length) {

@@ -2,7 +2,11 @@
 import { Reader, RunTable, unpackGz } from "./binary";
 import type { Catalog, FontId, Mapping, Profile, ProfileFont, VersionInfo } from "./types";
 
-export type SupportState = "supported" | "unsupported" | "unknown";
+/**
+ * supported: a provider defines a designed glyph.
+ * fallback: the only definition is Unifont's hex-box placeholder (the font has no glyph).
+ */
+export type SupportState = "supported" | "fallback" | "unsupported" | "unknown";
 
 export interface Support {
   state: SupportState;
@@ -49,7 +53,7 @@ export function mappingIn(l: Lookup, cp: number): Mapping | undefined {
 
 /** Support state, given the mapping already fetched by mappingIn(). */
 export function stateIn(l: Lookup, cp: number, mapping: Mapping | undefined = mappingIn(l, cp)): SupportState {
-  if (mapping) return "supported";
+  if (mapping) return mapping.fallback ? "fallback" : "supported";
   if (!l.indexed) return "unknown";
   if (!l.font) return "unsupported";
   return l.font.incomplete.length ? "unknown" : "unsupported";
@@ -64,8 +68,11 @@ export function diffIn(la: Lookup, lb: Lookup, cp: number): Difference {
   const x = stateIn(la, cp, ma);
   const y = stateIn(lb, cp, mb);
   if (x === "unknown" || y === "unknown") return "unknown";
-  if (x !== y) return x === "supported" ? "added" : "removed";
-  if (x !== "supported") return "same";
+  // Only designed glyphs count: a placeholder box is not a glyph the font has, so fallback and unsupported compare equal.
+  const designedX = x === "supported";
+  const designedY = y === "supported";
+  if (designedX !== designedY) return designedX ? "added" : "removed";
+  if (!designedX) return "same";
   return ma!.variant !== mb!.variant || ma!.advance !== mb!.advance ? "changed" : "same";
 }
 
@@ -133,7 +140,7 @@ export class CatalogModel {
     if (!l.indexed) return { state: "unknown", reason: "This version has not been indexed." };
     if (!l.font) return { state: "unsupported", reason: `The ${fontId} font does not exist in ${versionId}.` };
     const mapping = l.table!.get(cp);
-    if (mapping) return { state: "supported", mapping };
+    if (mapping) return { state: mapping.fallback ? "fallback" : "supported", mapping };
     if (l.font.incomplete.length) return { state: "unknown", reason: `Index is incomplete: ${l.font.incomplete.join("; ")}.` };
     return { state: "unsupported" };
   }
@@ -208,6 +215,22 @@ export class CatalogModel {
       this.oldest.set(fontId, out);
     }
     return out;
+  }
+
+  /**
+   * The release nearest to versionId whose font data differs, so Compare shows where glyphs change.
+   * `versions` is newest first. At each distance the older release is tried first.
+   */
+  nearestOtherProfile(versionId: string): string | undefined {
+    const at = this.versions.findIndex((v) => v.id === versionId);
+    const profile = this.versions[at]?.profile;
+    for (let d = 1; d < this.versions.length; d++) {
+      for (const j of [at + d, at - d]) {
+        const v = this.versions[j];
+        if (v && v.profile !== profile) return v.id;
+      }
+    }
+    return this.versions.find((v) => v.id !== versionId)?.id;
   }
 
   /** Consecutive versions (oldest first) with the same outcome. */

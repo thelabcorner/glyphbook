@@ -155,6 +155,9 @@ const GridCell = memo(function GridCell(p: CellProps) {
       {cellGlyphs(cp, 48, versionId, fontId, compareId)}
       <span className="font-mono text-[9.5px] leading-none text-muted-foreground">{uplus(cp).slice(2)}</span>
       <span className="absolute left-1 top-0.5">{diffMark(model, cp, versionId, compareId, fontId)}</span>
+      {model.support(cp, versionId, fontId).state === "fallback" && (
+        <span role="img" aria-label="Fallback box" title="Fallback box: Unifont's placeholder, not a designed glyph" className="absolute bottom-1 left-1 size-1.5 rounded-full bg-warn" />
+      )}
       <FavoriteButton cp={cp} active={favorite} ready={favoritesReady} onToggle={actions.favorite} className="absolute right-1 top-1 transition-[right] duration-150 group-hover:right-7" />
       <CopyButton cp={cp} onCopy={actions.copy} className="absolute right-1 top-1" />
     </div>
@@ -193,9 +196,10 @@ const ListRow = memo(function ListRow(p: CellProps & { top: number }) {
         {n.name}
         {isCombining(n.category) && <span className="ml-2 text-muted-foreground">combining</span>}
         {s.mapping?.blank && <span className="ml-2 text-muted-foreground">blank</span>}
+        {s.state === "fallback" && <span className="ml-2 text-warn">fallback box</span>}
       </span>
       <span className="hidden w-36 shrink-0 truncate text-xs text-muted-foreground md:block">
-        {s.mapping ? providerLabel(model.font(versionId, fontId)!, s.mapping.provider) : s.state}
+        {s.state === "fallback" ? "Unifont placeholder" : s.mapping ? providerLabel(model.font(versionId, fontId)!, s.mapping.provider) : s.state}
       </span>
       <span className="hidden w-10 shrink-0 text-right font-mono text-xs text-muted-foreground sm:block">{s.mapping?.advance ?? "–"}</span>
       <span className="relative flex h-7 w-11 shrink-0 items-center justify-end">

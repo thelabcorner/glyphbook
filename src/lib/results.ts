@@ -1,12 +1,25 @@
-/** Pure query → ordered code point list. */
-import { diffIn, mappingIn, providerLabel, stateIn, type CatalogModel, type Difference } from "./catalog";
+/** Pure query → ordered code point list, plus the facet counts the filter panel shows. */
+import { diffIn, mappingIn, providerLabel, stateIn, type CatalogModel, type Difference, type Lookup, type SupportState } from "./catalog";
+import { CATEGORY_GROUPS, WIDTH_BINS, categoryGroup, isWidthActive, type CategoryGroup, type Choice, type InkChoice, type WidthRange } from "./filters";
 import { scopeMatcher, type Scope } from "./scopes";
 import { parseQuery, textSearch } from "./search";
 import type { FontId } from "./types";
 
-export type StatusFilter = "supported" | "unsupported" | "unknown" | "all";
+export type { Choice, InkChoice, WidthRange } from "./filters";
+
+export type StatusFilter = SupportState | "all";
 export type DiffFilter = "differences" | Exclude<Difference, "same" | "unknown"> | "all";
-export type Sort = "relevance" | "code" | "name" | "width" | "newest";
+export type Sort =
+  | "relevance"
+  | "code-asc"
+  | "code-desc"
+  | "name-asc"
+  | "name-desc"
+  | "width-asc"
+  | "width-desc"
+  | "newest"
+  | "oldest"
+  | "category";
 
 export interface Criteria {
   query: string;
@@ -19,8 +32,28 @@ export interface Criteria {
   /** provider label, or "any" */
   provider: string;
   favoriteCps?: readonly number[];
-  trait: "any" | "blank" | "combining" | "wide" | "noweb";
+  ink: InkChoice;
+  /** yes: a Google web font covers it. */
+  web: Choice;
+  /** yes: a later provider in the same font also defines it. */
+  overrides: Choice;
+  width: WidthRange | null;
+  /** Empty means every group. */
+  categories: readonly CategoryGroup[];
+  /** Version id. Keeps code points whose first appearance is this version or newer. */
+  since: string | null;
   sort: Sort;
+}
+
+/** Counts for each filter option. A facet ignores its own selection and respects every other one. */
+export interface Facets {
+  status: Record<StatusFilter, number>;
+  categories: Record<CategoryGroup, number>;
+  ink: Record<InkChoice, number>;
+  web: Record<Choice, number>;
+  overrides: Record<Choice, number>;
+  /** widths[n] counts code points whose advance rounds down to n; the last bin holds everything wider. */
+  widths: number[];
 }
 
 export interface Results {
@@ -29,15 +62,25 @@ export interface Results {
   exact: boolean;
   /** Per-difference totals before the difference filter is applied. */
   diffCounts?: Record<"added" | "removed" | "changed", number>;
-  /** Matches that only the support filter removed. */
+  /** Matches that only the status filter removed. */
   hidden: number;
+  facets: Facets;
 }
+
+const emptyFacets = (): Facets => ({
+  status: { all: 0, supported: 0, fallback: 0, unsupported: 0, unknown: 0 },
+  categories: Object.fromEntries(CATEGORY_GROUPS.map((g) => [g.id, 0])) as Record<CategoryGroup, number>,
+  ink: { any: 0, ink: 0, blank: 0 },
+  web: { any: 0, yes: 0, no: 0 },
+  overrides: { any: 0, yes: 0, no: 0 },
+  widths: new Array<number>(WIDTH_BINS).fill(0),
+});
 
 export function computeResults(model: CatalogModel, c: Criteria): Results {
   const q = parseQuery(c.query);
   if (q.kind === "exact") {
     const extra = q.alsoText ? textSearch(model, q.alsoText).filter((cp) => !q.cps.includes(cp)) : [];
-    return { cps: [...q.cps, ...extra], exact: !q.alsoText, hidden: 0 };
+    return { cps: [...q.cps, ...extra], exact: !q.alsoText, hidden: 0, facets: emptyFacets() };
   }
 
   let base: number[];
@@ -54,55 +97,137 @@ export function computeResults(model: CatalogModel, c: Criteria): Results {
   const font = model.font(c.versionId, c.fontId);
   const providers = c.provider === "any" ? undefined : new Set((font?.providers ?? []).flatMap((_, i) => (providerLabel(font!, i) === c.provider ? [i] : [])));
   const inScopeOf = scopeMatcher(c.scope, { model, versionId: c.versionId, fontId: c.fontId, favorites: new Set(c.favoriteCps ?? []) });
+  const sinceIndex = c.since === null ? -1 : model.versions.findIndex((v) => v.id === c.since);
+  const oldest = sinceIndex >= 0 ? model.oldestIndexes(c.fontId) : undefined;
+  const widthOn = isWidthActive(c.width);
+  const wMin = c.width?.min ?? -Infinity;
+  const wMax = c.width?.max ?? Infinity;
+  const categories = c.categories.length ? new Set(c.categories) : undefined;
   const counts = compare ? { added: 0, removed: 0, changed: 0 } : undefined;
+  const facets = emptyFacets();
 
+  const cps: number[] = [];
   let hidden = 0;
-  let cps = base.filter((cp) => {
-    if (!inScopeOf(cp)) return false;
+  for (const cp of base) {
+    if (!inScopeOf(cp)) continue;
     const mapping = mappingIn(primary, cp);
-    if (providers && !(mapping && providers.has(mapping.provider))) return false;
-    if (c.trait === "blank" && !mapping?.blank) return false;
-    if (c.trait === "wide" && !((mapping?.advance ?? 0) > 9)) return false;
-    if (c.trait === "combining" && model.category(cp)[0] !== "M") return false;
-    if (c.trait === "noweb" && model.inWebFont(cp)) return false;
+    if (providers && !(mapping && providers.has(mapping.provider))) continue;
+
     const state = stateIn(primary, cp, mapping);
+    const overridden = !!mapping && mapping.shadowed !== 0;
+    const webCovered = model.inWebFont(cp);
+    const group = categoryGroup(model.category(cp));
+
+    // Every filter except status, one flag each. Facets combine these flags with one dimension left out.
+    const okSince = !oldest || (oldest[cp] >= 0 && oldest[cp] <= sinceIndex);
+    // Widths are whole GUI pixels, the same bins the histogram shows (a half-pixel advance counts as its floor).
+    const okWidth = !widthOn || (!!mapping && Math.floor(mapping.advance) >= wMin && Math.floor(mapping.advance) <= wMax);
+    const okInk = c.ink === "any" || (!!mapping && (c.ink === "blank") === mapping.blank);
+    const okWeb = c.web === "any" || (c.web === "yes") === webCovered;
+    const okOver = c.overrides === "any" || (!!mapping && (c.overrides === "yes") === overridden);
+    const okCat = !categories || categories.has(group);
+
+    let okStatus: boolean;
     if (compare) {
       const d = diffIn(primary, compare, cp);
-      if (d === "added" || d === "removed" || d === "changed") counts![d]++;
-      if (c.diff === "differences") return d !== "same" && d !== "unknown";
-      if (c.diff !== "all") return d === c.diff;
-      return state === "supported" || stateIn(compare, cp) === "supported";
-    }
-    const keep = c.status === "all" || state === c.status;
-    if (!keep) hidden++;
-    return keep;
-  });
+      const othersPass = okSince && okWidth && okInk && okWeb && okOver && okCat;
+      if (othersPass && (d === "added" || d === "removed" || d === "changed")) counts![d]++;
+      if (c.diff === "differences") okStatus = d !== "same" && d !== "unknown";
+      else if (c.diff === "all") okStatus = state === "supported" || stateIn(compare, cp) === "supported";
+      else okStatus = d === c.diff;
+    } else okStatus = c.status === "all" || state === c.status;
 
-  if (c.sort === "code" && q.kind === "text") cps = Array.from(Int32Array.from(cps).sort());
-  else if (c.sort === "name") {
-    const names = cps.map((cp) => model.name(cp).name);
-    const order = cps.map((_, i) => i).sort((i, j) => (names[i] < names[j] ? -1 : names[i] > names[j] ? 1 : cps[i] - cps[j]));
-    cps = order.map((i) => cps[i]);
-  } else if (c.sort === "width") {
-    cps = orderByRank(
-      cps,
-      cps.map((cp) => mappingIn(primary, cp)?.advance ?? -1),
-      true,
-    );
-  } else if (c.sort === "newest") {
-    // Rank by the newest version that still defines the glyph; undefined sorts last.
-    const oldest = model.oldestIndexes(c.fontId);
-    cps = orderByRank(
-      cps,
-      cps.map((cp) => (oldest[cp] >= 0 ? oldest[cp] : 1e9)),
-      false,
-    );
+    // Facet totals.
+    if (okSince && okWidth && okInk && okWeb && okOver && okCat) {
+      facets.status.all++;
+      facets.status[state]++;
+    }
+    if (okSince && okWidth && okInk && okWeb && okOver && okStatus) facets.categories[group]++;
+    if (okSince && okWidth && okWeb && okOver && okCat && okStatus) {
+      facets.ink.any++;
+      if (mapping) facets.ink[mapping.blank ? "blank" : "ink"]++;
+    }
+    if (okSince && okWidth && okInk && okOver && okCat && okStatus) {
+      facets.web.any++;
+      facets.web[webCovered ? "yes" : "no"]++;
+    }
+    if (okSince && okWidth && okInk && okWeb && okCat && okStatus) {
+      facets.overrides.any++;
+      if (mapping) facets.overrides[overridden ? "yes" : "no"]++;
+    }
+    if (mapping && okSince && okInk && okWeb && okOver && okCat && okStatus) {
+      facets.widths[Math.min(WIDTH_BINS - 1, Math.max(0, Math.floor(mapping.advance)))]++;
+    }
+
+    const others = okSince && okWidth && okInk && okWeb && okOver && okCat;
+    if (!others) continue;
+    if (!okStatus) {
+      if (!compare) hidden++;
+      continue;
+    }
+    cps.push(cp);
   }
-  return { cps, exact: false, diffCounts: counts, hidden };
+
+  return { cps: sortCps(model, cps, c, primary, oldest), exact: false, diffCounts: counts, hidden, facets };
 }
 
-/** Code points ordered by rank (highest first when descending), then by code point. Typed keys make the sort native. */
-function orderByRank(cps: number[], rank: number[], descending: boolean): number[] {
+function sortCps(model: CatalogModel, cps: number[], c: Criteria, primary: Lookup, oldest: Int32Array | undefined): number[] {
+  switch (c.sort) {
+    case "relevance":
+      return cps;
+    case "code-asc":
+      return Array.from(Int32Array.from(cps).sort());
+    case "code-desc":
+      return Array.from(Int32Array.from(cps).sort()).reverse();
+    case "name-asc":
+    case "name-desc": {
+      const names = cps.map((cp) => model.name(cp).name);
+      const sign = c.sort === "name-asc" ? 1 : -1;
+      const order = cps.map((_, i) => i).sort((i, j) => sign * (names[i] < names[j] ? -1 : names[i] > names[j] ? 1 : 0) || cps[i] - cps[j]);
+      return order.map((i) => cps[i]);
+    }
+    case "width-asc":
+      // Unmapped code points sort last in both directions.
+      return orderByRank(
+        cps,
+        cps.map((cp) => {
+          const m = mappingIn(primary, cp);
+          return m ? Math.round(m.advance * 2) : -1;
+        }),
+        false,
+        true,
+      );
+    case "width-desc":
+      return orderByRank(
+        cps,
+        cps.map((cp) => {
+          const m = mappingIn(primary, cp);
+          return m ? Math.round(m.advance * 2) : -1;
+        }),
+        true,
+        true,
+      );
+    case "newest":
+    case "oldest": {
+      // Rank by the oldest version that still defines the glyph: a smaller index means a newer release.
+      const index = oldest ?? model.oldestIndexes(c.fontId);
+      const rank = cps.map((cp) => (index[cp] >= 0 ? index[cp] : -1));
+      if (c.sort === "newest") return orderByRank(cps, rank.map((r) => (r < 0 ? 1e9 : r)), false, false);
+      return orderByRank(cps, rank, true, true);
+    }
+    case "category": {
+      const categories = cps.map((cp) => model.category(cp));
+      const order = cps.map((_, i) => i).sort((i, j) => (categories[i] < categories[j] ? -1 : categories[i] > categories[j] ? 1 : cps[i] - cps[j]));
+      return order.map((i) => cps[i]);
+    }
+  }
+}
+
+/**
+ * Code points ordered by rank, then by code point. Typed keys make the sort native.
+ * With `unmappedLast`, a rank of -1 always sorts after real ranks, whichever way the sort runs.
+ */
+function orderByRank(cps: number[], rank: number[], descending: boolean, unmappedLast = false): number[] {
   const K = 0x110000;
   let lo = Infinity;
   let hi = -Infinity;
@@ -115,7 +240,12 @@ function orderByRank(cps: number[], rank: number[], descending: boolean): number
     return cps.map((_, i) => i).sort((i, j) => sign * (rank[i] - rank[j]) || cps[i] - cps[j]).map((i) => cps[i]);
   }
   const keys = new Float64Array(cps.length);
-  for (let i = 0; i < cps.length; i++) keys[i] = (descending ? hi - rank[i] : rank[i] - lo) * K + cps[i];
+  for (let i = 0; i < cps.length; i++) {
+    const r = rank[i];
+    // Steps run 0..hi-lo in sort order; one more than the largest step puts a missing rank after everything.
+    const step = unmappedLast && r < 0 ? hi - lo + 1 : descending ? hi - r : r - lo;
+    keys[i] = step * K + cps[i];
+  }
   keys.sort();
-  return Array.from(keys, (k) => k % K);
+  return Array.from(keys, (k) => ((k % K) + K) % K);
 }

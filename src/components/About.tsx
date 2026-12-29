@@ -53,6 +53,9 @@ function AboutView({ model, open, onOpenChange }: { model: CatalogModel; open: b
             <b>Supported</b>: a provider defines it. It can still be blank.
           </li>
           <li>
+            <b>Fallback box</b>: only Unifont’s hex-box placeholder is defined. It is drawn for code points no glyph covers, so it is not counted as supported and is hidden by default.
+          </li>
+          <li>
             <b>Unsupported</b>: no provider in an indexed version defines it.
           </li>
           <li>

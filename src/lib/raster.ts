@@ -106,6 +106,28 @@ export function decodeUnihex(data: Uint8Array, cp: number, overrides: UnihexOver
   return { w, h: 16, bits, scale: 0.5, ascent: 7, advance: Math.floor(w / 2) + 1 };
 }
 
+/**
+ * Unifont's placeholder for a code point the font has no glyph for: a solid
+ * hex box with the code point's digits cut out of it. Recognised by shape, so
+ * it holds for every Unifont release and for any digits. Real glyphs with a
+ * solid frame, a blank top and bottom row, and digit-sized holes in both text
+ * bands would also match, but none in the shipped fonts do.
+ */
+export function isFallbackBox(r: Raster): boolean {
+  const { w, h, bits } = r;
+  if (h !== 16 || w < 6 || w > 16) return false;
+  const at = (x: number, y: number) => bits[y * w + x] === 1;
+  for (let x = 0; x < w; x++) if (at(x, 0) || at(x, 15)) return false;
+  for (const y of [1, 7, 8, 14]) for (let x = 0; x < w; x++) if (!at(x, y)) return false;
+  for (let y = 1; y <= 14; y++) if (!at(0, y) || !at(w - 1, y)) return false;
+  const holes = (y0: number, y1: number) => {
+    let n = 0;
+    for (let y = y0; y <= y1; y++) for (let x = 1; x < w - 1; x++) if (!at(x, y)) n++;
+    return n;
+  };
+  return holes(2, 6) >= 3 && holes(9, 13) >= 3;
+}
+
 export function spaceRaster(advance: number): Raster {
   return { w: 0, h: 8, bits: new Uint8Array(0), scale: 1, ascent: 7, advance };
 }

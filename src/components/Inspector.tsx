@@ -1,7 +1,7 @@
 import { Check, Copy, Plus, Star, X } from "lucide-react";
 import { memo, useEffect, useMemo, useState } from "react";
 import { getGlyph } from "@/lib/assets";
-import { hex, providerLabel, uplus } from "@/lib/catalog";
+import { hex, providerLabel, type SupportState, uplus } from "@/lib/catalog";
 import { charOf, formats, isCombining, warnings } from "@/lib/formats";
 import { glyphKeywords } from "@/lib/search";
 import { bitmapGrid } from "@/lib/raster";
@@ -23,6 +23,10 @@ export const CATEGORY_NAMES: Record<string, string> = {
   C: "Control, format, private",
 };
 
+const STATE_LABEL: Record<SupportState, string> = { supported: "Supported", fallback: "Fallback box", unsupported: "Unsupported", unknown: "Unknown" };
+const STATE_TONE: Record<SupportState, string> = { supported: "text-ok", fallback: "text-warn", unsupported: "text-bad", unknown: "text-warn" };
+const STATE_DOT: Record<SupportState, string> = { supported: "bg-ok", fallback: "bg-warn", unsupported: "bg-input", unknown: "bg-warn" };
+
 function PixelPreview({ versionId, fontId, cp }: { versionId: string; fontId: FontId; cp: number }) {
   const { model } = useApp();
   useGlyphStatus(model, versionId, fontId, cp);
@@ -36,6 +40,8 @@ function PixelPreview({ versionId, fontId, cp }: { versionId: string; fontId: Fo
           g.message
         ) : model.support(cp, versionId, fontId).state === "unknown" ? (
           "Support unknown for this version"
+        ) : model.support(cp, versionId, fontId).state === "fallback" ? (
+          "The font draws its hex-box placeholder here. No glyph is designed for this code point."
         ) : model.font(versionId, "default")?.providers.some((p) => p.type === "bitmap" && p.hardcoded) ? (
           "Not supported. This version draws nothing."
         ) : (
@@ -155,13 +161,16 @@ function InspectorView({ cp, versionId, fontId, onVersion, onAdd, onClose, color
             </p>
           )}
           <p className="flex flex-wrap items-center gap-1">
-            <Badge className={support.state === "supported" ? "text-ok" : support.state === "unknown" ? "text-warn" : "text-bad"}>
-              {support.state === "supported" ? "Supported" : support.state === "unknown" ? "Unknown" : "Unsupported"} · {versionId}
+            <Badge className={STATE_TONE[support.state]}>
+              {STATE_LABEL[support.state]} · {versionId}
             </Badge>
             <Badge>{CATEGORY_NAMES[name.category[0]]?.split(",")[0] ?? name.category} · {name.category}</Badge>
             {m?.blank && <Badge className="text-warn">Blank</Badge>}
             {isCombining(name.category) && <Badge>Combining</Badge>}
           </p>
+          {support.state === "fallback" && (
+            <p>Unifont’s placeholder box. No glyph is designed here, so it is hidden by default and not counted as supported.</p>
+          )}
         </div>
       </div>
       <div className="flex gap-1.5 px-3 pb-2.5">
@@ -260,10 +269,10 @@ function InspectorView({ cp, versionId, fontId, onVersion, onAdd, onClose, color
                       {t.to.id !== t.from.id && ` – ${t.to.id}`}
                     </span>
                     <span className="block truncate text-[11px] text-muted-foreground">
-                      {t.state === "supported" ? `${t.provider} · adv ${t.advance}` : t.state === "unknown" ? "Unknown" : "Unsupported"}
+                      {t.state === "supported" ? `${t.provider} · adv ${t.advance}` : STATE_LABEL[t.state]}
                     </span>
                   </span>
-                  <span aria-label={t.state} className={cn("size-1.5 rounded-full", t.state === "supported" ? "bg-ok" : t.state === "unknown" ? "bg-warn" : "bg-input")} />
+                  <span aria-label={STATE_LABEL[t.state]} className={cn("size-1.5 rounded-full", STATE_DOT[t.state])} />
                 </button>
               </li>
             );

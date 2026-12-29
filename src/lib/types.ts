@@ -78,6 +78,8 @@ export interface Mapping {
   /** Bitmask of later providers that also define it (shadowed). */
   shadowed: number;
   blank: boolean;
+  /** Unifont's hex-box placeholder rather than a designed glyph (see isFallbackBox). */
+  fallback: boolean;
   /** Appearance class: equal numbers look identical across versions. */
   variant: number;
   /** Advance width in GUI pixels. */

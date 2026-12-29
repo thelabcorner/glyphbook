@@ -65,7 +65,7 @@ export class Reader {
 }
 
 const same = (a: Mapping, b: Mapping) =>
-  a.provider === b.provider && a.shadowed === b.shadowed && a.blank === b.blank && a.variant === b.variant && a.advance === b.advance;
+  a.provider === b.provider && a.shadowed === b.shadowed && a.blank === b.blank && a.fallback === b.fallback && a.variant === b.variant && a.advance === b.advance;
 
 /** Run-length encode a code point → mapping table. */
 export function encodeRuns(map: Map<number, Mapping>): Uint8Array {
@@ -82,7 +82,8 @@ export function encodeRuns(map: Map<number, Mapping>): Uint8Array {
     w.varint(len);
     w.varint(m.provider);
     w.varint(m.shadowed);
-    w.varint(m.variant * 2 + (m.blank ? 1 : 0));
+    // Flags share one varint with the appearance class: bit 0 blank, bit 1 fallback box.
+    w.varint(m.variant * 4 + (m.fallback ? 2 : 0) + (m.blank ? 1 : 0));
     // advances are stored doubled: pre-1.13 has half-pixel widths
     w.varint(Math.round(m.advance * 2));
     prevEnd = start + len;
@@ -112,7 +113,7 @@ export class RunTable {
       pos = start + len;
       this.starts.push(start);
       this.ends.push(pos);
-      this.values.push({ provider, shadowed, blank: (vb & 1) === 1, variant: vb >> 1, advance });
+      this.values.push({ provider, shadowed, blank: (vb & 1) === 1, fallback: (vb & 2) === 2, variant: Math.floor(vb / 4), advance });
       this.size += len;
     }
   }
