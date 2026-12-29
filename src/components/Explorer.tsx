@@ -1,5 +1,5 @@
 import { Columns2, Grid3x3, Info, List, Menu, Moon, MousePointerClick, Search, Sun, TextCursorInput, X } from "lucide-react";
-import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { loadLocalJar, retryAssets } from "@/lib/assets";
 import { hex, providerLabel, uplus, type CatalogModel } from "@/lib/catalog";
 import { copyText } from "@/lib/clipboard";
@@ -178,6 +178,69 @@ function AssetStatus({ model }: { model: CatalogModel }) {
     </div>
   );
 }
+
+type VersionOption = { value: string; label: string; detail: string };
+
+type HeaderControlsProps = {
+  model: CatalogModel;
+  versionId: string;
+  fontId: FontId;
+  compareId: string | null;
+  fonts: FontId[];
+  versionOptions: VersionOption[];
+  dark: boolean;
+  onVersion: (id: string) => void;
+  onFont: (font: FontId) => void;
+  onCompare: (id: string | null) => void;
+  onOpenAbout: () => void;
+  onToggleDark: () => void;
+};
+
+// Version, font, compare and info/theme controls. Memoized so keystrokes in the search box do not
+// re-render the Radix selects: a closed Select still mounts every one of its options.
+const HeaderControls = memo(function HeaderControls({ model, versionId, fontId, compareId, fonts, versionOptions, dark, onVersion, onFont, onCompare, onOpenAbout, onToggleDark }: HeaderControlsProps) {
+  return (
+    <>
+      <div className="order-2 flex w-full flex-wrap items-center gap-2 md:order-none md:ml-auto md:w-auto md:flex-nowrap">
+        <Select label="Minecraft version" prefix="Java" value={versionId} onChange={onVersion} options={versionOptions} />
+        <Select label="Font" value={fontId} onChange={(v) => onFont(v as FontId)} options={fonts.map((f) => ({ value: f, label: FONT_LABEL[f] }))} className="max-w-36" />
+        {compareId ? (
+          <div className="flex items-center">
+            <Select label="Compare with version" prefix="vs" value={compareId} onChange={onCompare} options={versionOptions} />
+            <Button variant="ghost" size="icon" onClick={() => onCompare(null)} aria-label="Stop comparing">
+              <X />
+            </Button>
+          </div>
+        ) : (
+          <Button
+            size="sm"
+            onClick={() => {
+              // The newest release whose font profile differs: the nearest one where the glyph data actually changes.
+              const profile = model.version(versionId)?.profile;
+              const newestFirst = [...model.versions].reverse();
+              const fallback = newestFirst.find((v) => v.profile !== profile) ?? newestFirst.find((v) => v.id !== versionId);
+              onCompare(fallback?.id ?? newestFirst[0].id);
+            }}
+          >
+            <Columns2 /> Compare
+          </Button>
+        )}
+      </div>
+      <div className="order-1 flex items-center md:order-none">
+        <Tip label="Shortcuts & method">
+          <Button variant="ghost" size="icon" onClick={onOpenAbout} aria-label="Shortcuts and method">
+            <Info />
+          </Button>
+        </Tip>
+        <Tip label={dark ? "Light theme" : "Dark theme"}>
+          <Button variant="ghost" size="icon" onClick={onToggleDark} aria-label="Toggle theme">
+            {dark ? <Sun /> : <Moon />}
+          </Button>
+        </Tip>
+      </div>
+    </>
+  );
+});
 
 export function Explorer({ model }: { model: CatalogModel }) {
   const favorites = useFavorites();
@@ -475,6 +538,8 @@ export function Explorer({ model }: { model: CatalogModel }) {
   };
   const closeSheet = useCallback(() => setSheet(false), []);
   const closeComposer = useCallback(() => setComposer(false), []);
+  const openAbout = useCallback(() => setAbout(true), []);
+  const toggleDark = useCallback(() => setDark(value => !value), []);
   const pickScope = useCallback((s: Scope) => {
     setScope(s);
     if (s.type === "favorites") { setStatus("all"); setDiff("all"); }
@@ -549,43 +614,20 @@ export function Explorer({ model }: { model: CatalogModel }) {
               )}
             </span>
           </div>
-          <div className="order-2 flex w-full flex-wrap items-center gap-2 md:order-none md:ml-auto md:w-auto md:flex-nowrap">
-            <Select label="Minecraft version" prefix="Java" value={versionId} onChange={setVersionId} options={versionOptions} />
-            <Select label="Font" value={fontId} onChange={(v) => setFontId(v as FontId)} options={fonts.map((f) => ({ value: f, label: FONT_LABEL[f] }))} className="max-w-36" />
-            {compareId ? (
-              <div className="flex items-center">
-                <Select label="Compare with version" prefix="vs" value={compareId} onChange={setCompareId} options={versionOptions} />
-                <Button variant="ghost" size="icon" onClick={() => setCompareId(null)} aria-label="Stop comparing">
-                  <X />
-                </Button>
-              </div>
-            ) : (
-              <Button
-                size="sm"
-                onClick={() => {
-                  // The newest release whose font profile differs: the nearest one where the glyph data actually changes.
-                  const profile = model.version(versionId)?.profile;
-                  const newestFirst = [...model.versions].reverse();
-                  const fallback = newestFirst.find((v) => v.profile !== profile) ?? newestFirst.find((v) => v.id !== versionId);
-                  setCompareId(fallback?.id ?? newestFirst[0].id);
-                }}
-              >
-                <Columns2 /> Compare
-              </Button>
-            )}
-          </div>
-          <div className="order-1 flex items-center md:order-none">
-            <Tip label="Shortcuts & method">
-              <Button variant="ghost" size="icon" onClick={() => setAbout(true)} aria-label="Shortcuts and method">
-                <Info />
-              </Button>
-            </Tip>
-            <Tip label={dark ? "Light theme" : "Dark theme"}>
-              <Button variant="ghost" size="icon" onClick={() => setDark(!dark)} aria-label="Toggle theme">
-                {dark ? <Sun /> : <Moon />}
-              </Button>
-            </Tip>
-          </div>
+          <HeaderControls
+            model={model}
+            versionId={versionId}
+            fontId={fontId}
+            compareId={compareId}
+            fonts={fonts}
+            versionOptions={versionOptions}
+            dark={dark}
+            onVersion={setVersionId}
+            onFont={setFontId}
+            onCompare={setCompareId}
+            onOpenAbout={openAbout}
+            onToggleDark={toggleDark}
+          />
         </header>
 
         <div className="flex min-h-0 flex-1">
