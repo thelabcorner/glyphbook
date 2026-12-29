@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://thelabcorner.github.io/mcunicodemap/"><picture>
+  <a href="https://thelabcorner.github.io/glyphbook/"><picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="assets/glyphbook-hero-still.svg" />
     <img src="assets/glyphbook-hero.svg" alt="Glyphbook — a field guide to Minecraft characters. Pixel-inspired glyphs are typed into a string builder." width="100%" />
   </picture></a>
@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <a href="https://thelabcorner.github.io/mcunicodemap/"><strong>Open Glyphbook →</strong></a>
+  <a href="https://thelabcorner.github.io/glyphbook/"><strong>Open Glyphbook →</strong></a>
   &nbsp;&nbsp;·&nbsp;&nbsp;
   <a href="#run-locally">Run locally</a>
   &nbsp;&nbsp;·&nbsp;&nbsp;
@@ -31,8 +31,8 @@ Glyphbook uses indexed font data from the game's assets. **Supported** means a p
 Requires Node.js 20.19+ or 22.12+ and npm. The committed catalog is included; Java and a Minecraft installation are not required.
 
 ```sh
-git clone https://github.com/thelabcorner/mcunicodemap.git
-cd mcunicodemap
+git clone https://github.com/thelabcorner/glyphbook.git
+cd glyphbook
 npm ci
 npm run dev
 ```

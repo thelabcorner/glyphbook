@@ -51,7 +51,7 @@ npm run build
 
 ## Updates, caching and CORS
 
-- **Live site:** https://thelabcorner.github.io/mcunicodemap/ (GitHub Pages, deployed by `.github/workflows/pages.yml`).
+- **Live site:** https://thelabcorner.github.io/glyphbook/ (GitHub Pages, deployed by `.github/workflows/pages.yml`).
 - **New versions appear without code changes.** `.github/workflows/update-data.yml` runs daily, indexes every manifest release the catalog lacks (`npm run index -- --releases`), commits `src/data/catalog.json` only when the data really changes, and redeploys Pages. Re-running the indexer on unchanged upstream data reproduces the committed catalog byte for byte; only the `generated` timestamp can differ, and the indexer now leaves the file alone when that is the only change.
 - **Which hosts the browser may read.** `piston-meta`, `piston-data` and `launcher.mojang.com` send `Access-Control-Allow-Origin: *`, so the page reads version metadata and client JARs directly. `resources.download.minecraft.net` (asset objects) and `unicode.org` send no CORS header, so only the indexer, which runs outside the browser, uses them. A service worker cannot change this: its cross-origin fetches obey the same rules.
 - **Range requests.** Chromium answers the page's byte-range reads with `206`. The CDN occasionally returns the whole JAR instead; the app keeps that copy and checks each entry's SHA-1 rather than downloading the JAR again. Browsers that preflight `Range` get a rejected preflight and fall back to one full download, which the service worker then keeps.
