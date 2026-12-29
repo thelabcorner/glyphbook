@@ -2,6 +2,7 @@ import { SlidersHorizontal, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { CATEGORY_GROUPS, WIDTH_BINS, WIDTH_PRESETS, isWidthActive, sameWidth, type CategoryGroup, type Choice, type InkChoice, type WidthRange } from "@/lib/filters";
 import type { Facets, Sort, StatusFilter } from "@/lib/results";
+import { EAST_ASIAN_SCRIPTS, SCRIPT_GROUPS, type ScriptId } from "@/lib/scripts";
 import type { VersionInfo } from "@/lib/types";
 import { cn } from "@/utils/cn";
 import { Button, Checkbox, Popover, PopoverContent, PopoverTrigger, Select, Tip } from "./ui";
@@ -13,6 +14,8 @@ export interface FilterValues {
   overrides: Choice;
   width: WidthRange | null;
   categories: CategoryGroup[];
+  /** Writing systems to leave out. */
+  hideScripts: ScriptId[];
   since: string | null;
   provider: string;
   sort: Sort;
@@ -25,6 +28,7 @@ export const PANEL_DEFAULTS = {
   overrides: "any",
   width: null,
   categories: [],
+  hideScripts: [],
   since: null,
   provider: "any",
 } satisfies Partial<FilterValues>;
@@ -36,6 +40,7 @@ export function activeFilterCount(v: FilterValues) {
   return (
     (isWidthActive(v.width) ? 1 : 0) +
     v.categories.length +
+    (v.hideScripts.length ? 1 : 0) +
     (v.ink !== "any" ? 1 : 0) +
     (v.web !== "any" ? 1 : 0) +
     (v.overrides !== "any" ? 1 : 0) +
@@ -277,6 +282,40 @@ export function FilterPanel({ values, onChange, facets, versions, providers }: {
           </ul>
         </Section>
 
+        <Section title="Writing systems" hint="Checked = hidden">
+          <div className="mb-1 flex justify-end">
+            <button
+              type="button"
+              onClick={() => {
+                const east = EAST_ASIAN_SCRIPTS.every((id) => values.hideScripts.includes(id));
+                onChange({ hideScripts: east ? values.hideScripts.filter((id) => !EAST_ASIAN_SCRIPTS.includes(id)) : [...new Set([...values.hideScripts, ...EAST_ASIAN_SCRIPTS])] });
+              }}
+              className="text-[11px] text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+            >
+              {EAST_ASIAN_SCRIPTS.every((id) => values.hideScripts.includes(id)) ? "Show East Asian" : "Hide East Asian"}
+            </button>
+          </div>
+          <ul className="grid gap-px">
+            {SCRIPT_GROUPS.map((g) => {
+              const hidden = values.hideScripts.includes(g.id);
+              const total = facets.scripts[g.id];
+              return (
+                <li key={g.id}>
+                  <label className={cn("flex h-7 cursor-pointer items-center gap-2 rounded-md px-1.5 text-xs hover:bg-accent", hidden && "text-muted-foreground")}>
+                    <Checkbox
+                      checked={hidden}
+                      onCheckedChange={(checked) => onChange({ hideScripts: checked === true ? [...values.hideScripts, g.id] : values.hideScripts.filter((x) => x !== g.id) })}
+                    />
+                    <span className={cn("font-medium", hidden && "line-through decoration-muted-foreground/60")}>{g.label}</span>
+                    <span className="hidden min-w-0 flex-1 truncate font-mono text-[10px] text-muted-foreground sm:block">{g.hint}</span>
+                    <span className="ml-auto shrink-0 font-mono text-[10px] tabular-nums text-muted-foreground">{n(total)}</span>
+                  </label>
+                </li>
+              );
+            })}
+          </ul>
+        </Section>
+
         <Section title="Ink" hint="Blank = spacing only">
           <Choices
             label="Ink"
@@ -349,6 +388,10 @@ export function ActiveFilters({ values, onChange }: { values: FilterValues; onCh
   for (const id of values.categories) {
     const group = CATEGORY_GROUPS.find((g) => g.id === id)!;
     chips.push({ key: `cat:${id}`, label: group.label, remove: () => onChange({ categories: values.categories.filter((x) => x !== id) }) });
+  }
+  for (const id of values.hideScripts) {
+    const group = SCRIPT_GROUPS.find((g) => g.id === id)!;
+    chips.push({ key: `script:${id}`, label: `Hide ${group.label}`, remove: () => onChange({ hideScripts: values.hideScripts.filter((x) => x !== id) }) });
   }
   if (values.ink !== "any") chips.push({ key: "ink", label: values.ink === "blank" ? "Blank" : "Has ink", remove: () => onChange({ ink: "any" }) });
   if (values.web !== "any") chips.push({ key: "web", label: values.web === "yes" ? "Covered by web font" : "Not on web font", remove: () => onChange({ web: "any" }) });

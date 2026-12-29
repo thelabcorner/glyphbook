@@ -7,6 +7,7 @@ import { copyText } from "@/lib/clipboard";
 import { charOf, javaEscape } from "@/lib/formats";
 import { CATEGORY_GROUPS, type CategoryGroup, type Choice, type InkChoice, type WidthRange } from "@/lib/filters";
 import { computeResults, type DiffFilter, type Sort, type StatusFilter } from "@/lib/results";
+import { SCRIPT_GROUPS, type ScriptId } from "@/lib/scripts";
 import { CATEGORIES, COLLECTIONS, COLLECTION_GROUPS, scopeLabel, type Scope } from "@/lib/scopes";
 import { FONT_IDS, type FontId } from "@/lib/types";
 import { cn } from "@/utils/cn";
@@ -69,6 +70,7 @@ type UiSnapshot = {
   overrides: Choice;
   width: WidthRange | null;
   categories: string[];
+  hideScripts?: string[];
   since: string | null;
   /** Schema v3 before the filter panel. Read once to migrate, never written. */
   trait?: string;
@@ -296,12 +298,18 @@ export function Explorer({ model }: { model: CatalogModel }) {
     if (Array.isArray(saved.categories)) return saved.categories.filter((g): g is CategoryGroup => GROUPS.includes(g as CategoryGroup));
     return legacyTrait === "combining" ? ["M"] : [];
   });
+  const [hideScripts, setHideScripts] = useState<ScriptId[]>(() =>
+    Array.isArray(saved.hideScripts) ? saved.hideScripts.filter((id): id is ScriptId => SCRIPT_GROUPS.some((g) => g.id === id)) : [],
+  );
   const [since, setSince] = useState<string | null>(() => (typeof saved.since === "string" && model.version(saved.since) ? saved.since : null));
   const [sort, setSort] = useState<Sort>(() => {
     const raw = typeof saved.sort === "string" ? (LEGACY_SORT[saved.sort] ?? saved.sort) : undefined;
     return oneOf(raw, SORTS, "relevance");
   });
-  const filterValues: FilterValues = useMemo(() => ({ status, ink, web, overrides, width, categories, since, provider, sort }), [status, ink, web, overrides, width, categories, since, provider, sort]);
+  const filterValues: FilterValues = useMemo(
+    () => ({ status, ink, web, overrides, width, categories, hideScripts, since, provider, sort }),
+    [status, ink, web, overrides, width, categories, hideScripts, since, provider, sort],
+  );
   const patchFilters = useCallback((patch: Partial<FilterValues>) => {
     if (patch.status !== undefined) setStatus(patch.status);
     if (patch.ink !== undefined) setInk(patch.ink);
@@ -309,6 +317,7 @@ export function Explorer({ model }: { model: CatalogModel }) {
     if (patch.overrides !== undefined) setOverrides(patch.overrides);
     if (patch.width !== undefined) setWidth(patch.width);
     if (patch.categories !== undefined) setCategories(patch.categories);
+    if (patch.hideScripts !== undefined) setHideScripts(patch.hideScripts);
     if (patch.since !== undefined) setSince(patch.since);
     if (patch.provider !== undefined) setProvider(patch.provider);
     if (patch.sort !== undefined) setSort(patch.sort);
@@ -354,13 +363,13 @@ export function Explorer({ model }: { model: CatalogModel }) {
   // Favorites shape the results only in the Favorites scope, so starring a glyph elsewhere does not recompute them.
   const favoriteCps = scope.type === "favorites" ? favorites.cps : undefined;
   const results = useMemo(
-    () => computeResults(model, { query: deferredQuery, versionId, fontId, compareId, status, diff, scope, provider, favoriteCps, ink, web, overrides, width, categories, since, sort }),
-    [model, deferredQuery, versionId, fontId, compareId, status, diff, scope, provider, favoriteCps, ink, web, overrides, width, categories, since, sort],
+    () => computeResults(model, { query: deferredQuery, versionId, fontId, compareId, status, diff, scope, provider, favoriteCps, ink, web, overrides, width, categories, hideScripts, since, sort }),
+    [model, deferredQuery, versionId, fontId, compareId, status, diff, scope, provider, favoriteCps, ink, web, overrides, width, categories, hideScripts, since, sort],
   );
 
   const scrollKey = useMemo(
-    () => JSON.stringify([scope, deferredQuery, versionId, fontId, compareId, status, diff, provider, ink, web, overrides, width, categories, since, sort, view]),
-    [scope, deferredQuery, versionId, fontId, compareId, status, diff, provider, ink, web, overrides, width, categories, since, sort, view],
+    () => JSON.stringify([scope, deferredQuery, versionId, fontId, compareId, status, diff, provider, ink, web, overrides, width, categories, hideScripts, since, sort, view]),
+    [scope, deferredQuery, versionId, fontId, compareId, status, diff, provider, ink, web, overrides, width, categories, hideScripts, since, sort, view],
   );
   const rememberScroll = useCallback((key: string, top: number) => {
     const next = { ...scrollPositionsRef.current };
@@ -481,6 +490,7 @@ export function Explorer({ model }: { model: CatalogModel }) {
     overrides,
     width,
     categories,
+    hideScripts,
     since,
     sort,
     view,
@@ -497,7 +507,7 @@ export function Explorer({ model }: { model: CatalogModel }) {
     scrollPositions,
     sidebarScroll,
     inspectorScroll,
-  } satisfies UiSnapshot), [versionId, compareId, fontId, selected, selectedCps, selectionAnchor, query, scope, status, diff, provider, ink, web, overrides, width, categories, since, sort, view, clickCopies, dark, glyphColor, appearanceDraft, appearanceEffects, appearanceLight, text, composer, expandedSections, sidebarFilter, scrollPositions, sidebarScroll, inspectorScroll]);
+  } satisfies UiSnapshot), [versionId, compareId, fontId, selected, selectedCps, selectionAnchor, query, scope, status, diff, provider, ink, web, overrides, width, categories, hideScripts, since, sort, view, clickCopies, dark, glyphColor, appearanceDraft, appearanceEffects, appearanceLight, text, composer, expandedSections, sidebarFilter, scrollPositions, sidebarScroll, inspectorScroll]);
   const snapshotRef = useRef(snapshotJson);
   snapshotRef.current = snapshotJson;
   useEffect(() => {

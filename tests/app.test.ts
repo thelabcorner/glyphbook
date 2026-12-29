@@ -8,6 +8,7 @@ import { categoryGroup } from "../src/lib/filters";
 import { formats, javaEscape } from "../src/lib/formats";
 import { bitmapGrid, decodeBitmapCell, decodeLegacy, decodeUnihex, isBlank, isFallbackBox } from "../src/lib/raster";
 import { computeResults, type Criteria } from "../src/lib/results";
+import { SCRIPT_GROUPS, scriptIndex } from "../src/lib/scripts";
 import { COLLECTIONS, scopeMatcher } from "../src/lib/scopes";
 import { parseQuery, textSearch } from "../src/lib/search";
 import type { Catalog, FontId } from "../src/lib/types";
@@ -271,10 +272,45 @@ describe("fallback boxes and the filter engine", () => {
     expect(isFallbackBox(solid)).toBe(false);
   });
 
+  it("recognises the 16-pixel and thick-frame boxes from real Unifont glyphs, and not an emoji with a similar frame", () => {
+    // Rows copied from U+3040 (blank outer columns from the 16-pixel override), U+FDD0 (thick noncharacter frame)
+    // and U+1F309 BRIDGE AT NIGHT (a real emoji, solid outer rows but no solid side columns).
+    const bitmap = (rows: string[]) => ({ w: 16, h: 16, bits: Uint8Array.from(rows.join("").split(""), (c) => (c === "#" ? 1 : 0)), scale: 0.5, ascent: 7, advance: 9 });
+    const inset = [
+      "................", ".##############.", ".##...####..###.", ".#####.##.##.##.", ".###...##.##.##.", ".#####.##.##.##.", ".##...####..###.", ".##############.",
+      ".##############.", ".##.##.###..###.", ".##.##.##.##.##.", ".##....##.##.##.", ".#####.##.##.##.", ".#####.###..###.", ".##############.", "................",
+    ];
+    const thick = [
+      "################", "################", "###....##...####", "###.#####.##.###", "###...###.##.###", "###.#####.##.###", "###.#####...####", "################",
+      "################", "###...####..####", "###.##.##.##.###", "###.##.##.##.###", "###.##.##.##.###", "###...####..####", "################", "################",
+    ];
+    const bridge = [
+      "################", "################", "######.######.##", "##.#############", "#########.######", "################", "####.#######.###", "################",
+      "################", "################", "#..............#", "#...##....##...#", "#..####..####..#", "#..####..####..#", "################", "################",
+    ];
+    expect(isFallbackBox(bitmap(inset))).toBe(true);
+    expect(isFallbackBox(bitmap(thick))).toBe(true);
+    expect(isFallbackBox(bitmap(bridge))).toBe(false);
+    // The divider must be solid across both middle rows, so a box with a gap in row 8 is not a placeholder.
+    const gapped = inset.map((row, y) => (y === 8 ? ".##.##.##.##.##." : row));
+    expect(isFallbackBox(bitmap(gapped))).toBe(false);
+  });
+
   it("classifies placeholders as fallback and designed glyphs as supported", () => {
     expect(model.support(0x1249, latestId, "default").state).toBe("fallback");
+    expect(model.support(0x3040, latestId, "default").state).toBe("fallback");
+    expect(model.support(0xfdd0, latestId, "default").state).toBe("fallback");
     expect(model.support(0x41, latestId, "default").state).toBe("supported");
     expect(model.support(0x2603, latestId, "default").state).toBe("supported");
+    // Designed Unifont glyphs that look boxed: a CJK ideograph, a tag label, and an emoji.
+    expect(model.support(0x3897, latestId, "default").state).toBe("supported");
+    expect(model.support(0xe007f, latestId, "default").state).toBe("supported");
+    expect(model.support(0x1f309, latestId, "default").state).toBe("supported");
+    // More placeholder variants: unassigned slots in the CJK compatibility block, drawn as 16-pixel boxes ...
+    for (const cp of [0xfa6e, 0xfa6f, 0xfada, 0xfae8, 0xfaff]) expect(model.support(cp, latestId, "default").state).toBe("fallback");
+    // ... and designed glyphs with frames, pips or squares that must never be flagged.
+    for (const cp of [0x1f170, 0x1f18a, 0x1f18c, 0x1f190, 0x1f196, 0x1f1a5, 0x1f1e7, 0x1f1e9, 0x1f06c, 0x1f3b0, 0x1f7e6, 0x1fbc4])
+      expect(model.support(cp, latestId, "default").state).toBe("supported");
   });
 
   it("hides placeholders by default and lists them under their own status", () => {
@@ -324,6 +360,44 @@ describe("fallback boxes and the filter engine", () => {
     expect(model.version(picked)!.profile).not.toBe(profile);
     const distance = model.versions.findIndex((v) => v.id === picked);
     expect(model.versions.slice(1, distance).every((v) => v.profile === profile)).toBe(true);
+  });
+});
+
+describe("writing systems", () => {
+  const latestId = model.versions[0].id;
+  const base: Criteria = { query: "", versionId: latestId, fontId: "default", compareId: null, status: "all", diff: "all", scope: { type: "all" }, provider: "any", ink: "any", web: "any", overrides: "any", width: null, categories: [], since: null, sort: "relevance" };
+  const scriptOf = scriptIndex(model.data.blocks);
+  const idOf = (cp: number) => (scriptOf[cp] ? SCRIPT_GROUPS[scriptOf[cp] - 1].id : null);
+
+  it("assigns language blocks to a writing system and leaves symbols and numbers out", () => {
+    expect(idOf(0x4e00)).toBe("han");
+    expect(idOf(0x3042)).toBe("kana");
+    expect(idOf(0xac00)).toBe("hangul");
+    expect(idOf(0x0e01)).toBe("southeast-asian");
+    expect(idOf(0x0627)).toBe("middle-east");
+    expect(idOf(0x0416)).toBe("cyrillic");
+    expect(idOf(0x0041)).toBe("latin");
+    expect(idOf(0x2603)).toBeNull();
+    expect(idOf(0x1f600)).toBeNull();
+    expect(idOf(0x2211)).toBeNull();
+  });
+
+  it("hides a writing system and keeps every facet consistent with that choice", () => {
+    const all = computeResults(model, base);
+    const han = all.cps.filter((cp) => idOf(cp) === "han");
+    expect(han.length).toBeGreaterThan(1000);
+    expect(all.facets.scripts.han).toBe(han.length);
+
+    const hidden = computeResults(model, { ...base, hideScripts: ["han"] });
+    expect(hidden.cps.some((cp) => idOf(cp) === "han")).toBe(false);
+    expect(hidden.cps).toContain(0x41);
+    expect(hidden.cps.length).toBe(all.cps.length - han.length);
+    // The script facet ignores its own choice; the other facets respect it.
+    expect(hidden.facets.scripts.han).toBe(han.length);
+    expect(hidden.facets.scripts.latin).toBe(all.facets.scripts.latin);
+    expect(hidden.facets.status.all).toBe(all.facets.status.all - han.length);
+    const hanLetters = han.filter((cp) => categoryGroup(model.category(cp)) === "L").length;
+    expect(hidden.facets.categories.L).toBe(all.facets.categories.L - hanLetters);
   });
 });
 

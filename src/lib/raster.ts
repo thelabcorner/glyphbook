@@ -106,26 +106,87 @@ export function decodeUnihex(data: Uint8Array, cp: number, overrides: UnihexOver
   return { w, h: 16, bits, scale: 0.5, ascent: 7, advance: Math.floor(w / 2) + 1 };
 }
 
+/** Largest enclosed paper region that still counts as one digit. */
+const MAX_DIGIT_POCKET = 24;
+
 /**
- * Unifont's placeholder for a code point the font has no glyph for: a solid
- * hex box with the code point's digits cut out of it. Recognised by shape, so
- * it holds for every Unifont release and for any digits. Real glyphs with a
- * solid frame, a blank top and bottom row, and digit-sized holes in both text
- * bands would also match, but none in the shipped fonts do.
+ * Unifont's placeholder for a code point the font has no glyph for: a solid hex
+ * box with the code point's digits cut out of it. It is recognised by structure
+ * rather than by one drawing, so it holds for every box width and frame style
+ * and for any digits:
+ *  - a solid outline around the ink,
+ *  - a solid divider across the two middle rows of the cell,
+ *  - small enclosed pockets of paper (the digits), in both halves of the box.
+ * A designed glyph with a frame fails on the pockets: its openings are larger, or
+ * they run together. Dotted or open frames fail on the outline.
  */
 export function isFallbackBox(r: Raster): boolean {
-  const { w, h, bits } = r;
-  if (h !== 16 || w < 6 || w > 16) return false;
-  const at = (x: number, y: number) => bits[y * w + x] === 1;
-  for (let x = 0; x < w; x++) if (at(x, 0) || at(x, 15)) return false;
-  for (const y of [1, 7, 8, 14]) for (let x = 0; x < w; x++) if (!at(x, y)) return false;
-  for (let y = 1; y <= 14; y++) if (!at(0, y) || !at(w - 1, y)) return false;
-  const holes = (y0: number, y1: number) => {
-    let n = 0;
-    for (let y = y0; y <= y1; y++) for (let x = 1; x < w - 1; x++) if (!at(x, y)) n++;
-    return n;
-  };
-  return holes(2, 6) >= 3 && holes(9, 13) >= 3;
+  const { w: stride, h: rows, bits } = r;
+  let x0 = stride;
+  let x1 = -1;
+  let y0 = rows;
+  let y1 = -1;
+  for (let y = 0; y < rows; y++)
+    for (let x = 0; x < stride; x++)
+      if (bits[y * stride + x]) {
+        if (x < x0) x0 = x;
+        if (x > x1) x1 = x;
+        if (y < y0) y0 = y;
+        if (y > y1) y1 = y;
+      }
+  if (x1 < 0) return false;
+  const w = x1 - x0 + 1;
+  const h = y1 - y0 + 1;
+  if (w < 6 || w > 16 || h < 12 || h > 16) return false;
+  const ink = (x: number, y: number) => bits[y * stride + x] === 1;
+
+  for (let x = x0; x <= x1; x++) if (!ink(x, y0) || !ink(x, y1)) return false;
+  for (let y = y0; y <= y1; y++) if (!ink(x0, y) || !ink(x1, y)) return false;
+
+  // The divider is the pair of rows across the centre of the 16-pixel cell, solid from
+  // side to side. Every hex box is drawn on that grid, so it is always rows 7 and 8.
+  if (rows !== 16) return false;
+  for (let x = x0; x <= x1; x++) if (!ink(x, 7) || !ink(x, 8)) return false;
+
+  // Flood-fill each enclosed paper region inside the outline and check it is digit-sized.
+  const mid = (y0 + y1) / 2;
+  const seen = new Uint8Array(stride * rows);
+  let pockets = 0;
+  let upper = false;
+  let lower = false;
+  for (let y = y0 + 1; y < y1; y++)
+    for (let x = x0 + 1; x < x1; x++) {
+      if (ink(x, y) || seen[y * stride + x]) continue;
+      const stack = [y * stride + x];
+      seen[y * stride + x] = 1;
+      let size = 0;
+      let sumY = 0;
+      while (stack.length) {
+        const p = stack.pop()!;
+        const py = Math.floor(p / stride);
+        const px = p - py * stride;
+        size++;
+        sumY += py;
+        for (const [nx, ny] of [
+          [px + 1, py],
+          [px - 1, py],
+          [px, py + 1],
+          [px, py - 1],
+        ]) {
+          if (nx <= x0 || nx >= x1 || ny <= y0 || ny >= y1) continue;
+          const q = ny * stride + nx;
+          if (!seen[q] && !ink(nx, ny)) {
+            seen[q] = 1;
+            stack.push(q);
+          }
+        }
+      }
+      if (size > MAX_DIGIT_POCKET) return false;
+      pockets++;
+      if (sumY / size < mid) upper = true;
+      else lower = true;
+    }
+  return pockets >= 4 && upper && lower;
 }
 
 export function spaceRaster(advance: number): Raster {

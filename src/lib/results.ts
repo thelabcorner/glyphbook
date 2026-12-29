@@ -1,6 +1,7 @@
 /** Pure query → ordered code point list, plus the facet counts the filter panel shows. */
 import { diffIn, mappingIn, providerLabel, stateIn, type CatalogModel, type Difference, type Lookup, type SupportState } from "./catalog";
 import { CATEGORY_GROUPS, WIDTH_BINS, categoryGroup, isWidthActive, type CategoryGroup, type Choice, type InkChoice, type WidthRange } from "./filters";
+import { SCRIPT_GROUPS, scriptIndex, type ScriptId } from "./scripts";
 import { scopeMatcher, type Scope } from "./scopes";
 import { parseQuery, textSearch } from "./search";
 import type { FontId } from "./types";
@@ -42,6 +43,8 @@ export interface Criteria {
   categories: readonly CategoryGroup[];
   /** Version id. Keeps code points whose first appearance is this version or newer. */
   since: string | null;
+  /** Writing systems to leave out. Empty or missing means none. */
+  hideScripts?: readonly ScriptId[];
   sort: Sort;
 }
 
@@ -49,6 +52,7 @@ export interface Criteria {
 export interface Facets {
   status: Record<StatusFilter, number>;
   categories: Record<CategoryGroup, number>;
+  scripts: Record<ScriptId, number>;
   ink: Record<InkChoice, number>;
   web: Record<Choice, number>;
   overrides: Record<Choice, number>;
@@ -70,6 +74,7 @@ export interface Results {
 const emptyFacets = (): Facets => ({
   status: { all: 0, supported: 0, fallback: 0, unsupported: 0, unknown: 0 },
   categories: Object.fromEntries(CATEGORY_GROUPS.map((g) => [g.id, 0])) as Record<CategoryGroup, number>,
+  scripts: Object.fromEntries(SCRIPT_GROUPS.map((g) => [g.id, 0])) as Record<ScriptId, number>,
   ink: { any: 0, ink: 0, blank: 0 },
   web: { any: 0, yes: 0, no: 0 },
   overrides: { any: 0, yes: 0, no: 0 },
@@ -103,6 +108,13 @@ export function computeResults(model: CatalogModel, c: Criteria): Results {
   const wMin = c.width?.min ?? -Infinity;
   const wMax = c.width?.max ?? Infinity;
   const categories = c.categories.length ? new Set(c.categories) : undefined;
+  // Writing system per code point (0 = none), and which groups are hidden, indexed the same way.
+  const scriptOf = scriptIndex(model.data.blocks);
+  const hiddenScript = new Uint8Array(SCRIPT_GROUPS.length + 1);
+  for (const id of c.hideScripts ?? []) {
+    const g = SCRIPT_GROUPS.findIndex((s) => s.id === id);
+    if (g >= 0) hiddenScript[g + 1] = 1;
+  }
   const counts = compare ? { added: 0, removed: 0, changed: 0 } : undefined;
   const facets = emptyFacets();
 
@@ -126,40 +138,43 @@ export function computeResults(model: CatalogModel, c: Criteria): Results {
     const okWeb = c.web === "any" || (c.web === "yes") === webCovered;
     const okOver = c.overrides === "any" || (!!mapping && (c.overrides === "yes") === overridden);
     const okCat = !categories || categories.has(group);
+    const script = scriptOf[cp];
+    const okScript = !hiddenScript[script];
 
     let okStatus: boolean;
     if (compare) {
       const d = diffIn(primary, compare, cp);
-      const othersPass = okSince && okWidth && okInk && okWeb && okOver && okCat;
+      const othersPass = okSince && okWidth && okInk && okWeb && okOver && okCat && okScript;
       if (othersPass && (d === "added" || d === "removed" || d === "changed")) counts![d]++;
       if (c.diff === "differences") okStatus = d !== "same" && d !== "unknown";
       else if (c.diff === "all") okStatus = state === "supported" || stateIn(compare, cp) === "supported";
       else okStatus = d === c.diff;
     } else okStatus = c.status === "all" || state === c.status;
 
-    // Facet totals.
-    if (okSince && okWidth && okInk && okWeb && okOver && okCat) {
+    // Facet totals. Each facet leaves out its own dimension and keeps all the others.
+    if (okSince && okWidth && okInk && okWeb && okOver && okCat && okScript) {
       facets.status.all++;
       facets.status[state]++;
     }
-    if (okSince && okWidth && okInk && okWeb && okOver && okStatus) facets.categories[group]++;
-    if (okSince && okWidth && okWeb && okOver && okCat && okStatus) {
+    if (okSince && okWidth && okInk && okWeb && okOver && okStatus && okScript) facets.categories[group]++;
+    if (script && okSince && okWidth && okInk && okWeb && okOver && okCat && okStatus) facets.scripts[SCRIPT_GROUPS[script - 1].id]++;
+    if (okSince && okWidth && okWeb && okOver && okCat && okStatus && okScript) {
       facets.ink.any++;
       if (mapping) facets.ink[mapping.blank ? "blank" : "ink"]++;
     }
-    if (okSince && okWidth && okInk && okOver && okCat && okStatus) {
+    if (okSince && okWidth && okInk && okOver && okCat && okStatus && okScript) {
       facets.web.any++;
       facets.web[webCovered ? "yes" : "no"]++;
     }
-    if (okSince && okWidth && okInk && okWeb && okCat && okStatus) {
+    if (okSince && okWidth && okInk && okWeb && okCat && okStatus && okScript) {
       facets.overrides.any++;
       if (mapping) facets.overrides[overridden ? "yes" : "no"]++;
     }
-    if (mapping && okSince && okInk && okWeb && okOver && okCat && okStatus) {
+    if (mapping && okSince && okInk && okWeb && okOver && okCat && okStatus && okScript) {
       facets.widths[Math.min(WIDTH_BINS - 1, Math.max(0, Math.floor(mapping.advance)))]++;
     }
 
-    const others = okSince && okWidth && okInk && okWeb && okOver && okCat;
+    const others = okSince && okWidth && okInk && okWeb && okOver && okCat && okScript;
     if (!others) continue;
     if (!okStatus) {
       if (!compare) hidden++;
