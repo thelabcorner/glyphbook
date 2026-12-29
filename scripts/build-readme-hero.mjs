@@ -7,85 +7,98 @@ if (!process.argv[2]) throw new Error("Pass the path to a built PHASOR checkout.
 const { compileSvgAnimation } = await import(pathToFileURL(resolve(process.argv[2], "dist/index.js")).href);
 
 const glyphs = [
-  ["HEART", "2665", ["01010","11111","11111","01110","00100"]],
-  ["STAR", "2605", ["00100","10101","01110","11111","01010"]],
-  ["ARROW", "2192", ["00100","00010","11111","00010","00100"]],
-  ["NOTE", "266A", ["00110","00101","00100","11100","11100"]],
-  ["DIAMOND", "2666", ["00100","01110","11111","01110","00100"]],
-  ["CROSS", "271A", ["00100","00100","11111","00100","00100"]],
-  ["UP", "2191", ["00100","01110","10101","00100","00100"]],
-  ["SQUARE", "25A0", ["11111","11111","11111","11111","11111"]],
-  ["TRIANGLE", "25B2", ["00100","00100","01110","01110","11111"]],
-  ["CIRCLE", "25CF", ["01110","11111","11111","11111","01110"]],
-  ["DOWN", "2193", ["00100","00100","10101","01110","00100"]],
-  ["CHECK", "2713", ["00001","00010","10100","01000","00000"]],
-  ["LEFT", "2190", ["00100","01000","11111","01000","00100"]],
-  ["SPADE", "2660", ["00100","01110","11111","00100","01110"]],
-  ["CLUB", "2663", ["00100","01110","11011","00100","01110"]],
-  ["SHADE", "2592", ["10101","01010","10101","01010","10101"]],
-  ["PLUS", "002B", ["00000","00100","11111","00100","00000"]],
-  ["HASH", "0023", ["01010","11111","01010","11111","01010"]],
+  ["2665", ["01010","11111","11111","01110","00100"]],
+  ["2605", ["00100","10101","01110","11111","01010"]],
+  ["2192", ["00100","00010","11111","00010","00100"]],
+  ["266A", ["00110","00101","00100","11100","11100"]],
+  ["2666", ["00100","01110","11111","01110","00100"]],
+  ["271A", ["00100","00100","11111","00100","00100"]],
+  ["2191", ["00100","01110","10101","00100","00100"]],
+  ["25A0", ["11111","11111","11111","11111","11111"]],
+  ["25B2", ["00100","00100","01110","01110","11111"]],
+  ["25CF", ["01110","11111","11111","11111","01110"]],
+  ["2193", ["00100","00100","10101","01110","00100"]],
+  ["2713", ["00001","00010","10100","01000","00000"]],
 ];
-const tiles = glyphs.map(([name, code, rows], i) => {
-  const x = 641 + (i % 6) * 76, y = 140 + Math.floor(i / 6) * 63;
-  const selected = i === 0;
-  const pixels = rows.flatMap((row, py) => [...row].map((value, px) => value === "1"
-    ? `<rect x="${x + 19 + px * 6}" y="${y + 10 + py * 6}" width="6" height="6" fill="${selected ? "#a8db8b" : "#c8c8ce"}"/>` : "")).join("");
-  return `<g><rect x="${x}" y="${y}" width="68" height="57" rx="7" fill="${selected ? "#202a20" : "#1b1b1f"}" stroke="${selected ? "#84b86b" : "#303036"}"/>${pixels}<text x="${x + 34}" y="${y + 51}" text-anchor="middle" fill="${selected ? "#b9dba8" : "#8c8c96"}" font-size="9" font-family="Consolas,monospace">${code}</text></g>`;
+function pixels(rows, x, y, size, color) {
+  return rows.flatMap((row, py) => [...row].map((cell, px) => cell === "1"
+    ? `<rect x="${x + px * size}" y="${y + py * size}" width="${size}" height="${size}" fill="${color}"/>` : "")).join("");
+}
+const grid = glyphs.map(([code, rows], i) => {
+  const x = 613 + (i % 4) * 33, y = 137 + Math.floor(i / 4) * 34;
+  return `<rect x="${x}" y="${y}" width="28" height="29" rx="3" fill="${i === 0 ? "#283329" : "#242428"}" stroke="${i === 0 ? "#8fbc78" : "#3a3a40"}"/>` +
+    pixels(rows, x + 6.5, y + 7, 3, i === 0 ? "#b3dc9c" : "#b4b4bc");
 }).join("");
-const sparkles = [
-  [1120, 64], [583, 400], [1117, 403], [612, 64]
-].map(([x,y]) => `<path d="M${x} ${y-5}v10 M${x-5} ${y}h10" stroke="#71717a" stroke-width="1" opacity=".65"/>`).join("");
+const typed = glyphs.slice(0, 4).map(([, rows], i) =>
+  `<g id="typed-${i}" opacity="0">${pixels(rows, 832 + i * 52, 280, 5, i === 0 ? "#b3dc9c" : "#eeeeef")}</g>`
+).join("");
 
-const base = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="460" viewBox="0 0 1200 460" role="img" aria-labelledby="title description">
-<title id="title">Glyphbook — a field guide to Minecraft characters</title>
-<desc id="description">A dark zinc character explorer with a softly animated selection and a grid of pixel-inspired symbols.</desc>
-<rect x=".5" y=".5" width="1199" height="459" rx="17" fill="#09090b" stroke="#303036"/>
-<path d="M22 1H1178" stroke="#4d7345" stroke-width="2"/>
-<path d="M565 28V432" stroke="#27272a"/>
-${sparkles}
+const base = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="400" viewBox="0 0 1200 400" role="img" aria-labelledby="title description">
+<title id="title">Glyphbook — Minecraft character explorer</title>
+<desc id="description">Pixel-inspired glyphs appear one by one in a string builder beside a dark character browser.</desc>
+<rect x=".5" y=".5" width="1199" height="399" rx="16" fill="#09090b" stroke="#303036"/>
 <g font-family="Arial,Helvetica,sans-serif">
-  <rect x="52" y="48" width="38" height="38" rx="8" fill="#e4e4e7"/>
-  <path d="M61 57h20v5H61zm0 5h5v15h-5zm15 0h5v15h-5zM66 72h10v5H66zm5-10h5v5h-5z" fill="#18181b"/>
-  <text x="104" y="65" font-size="16" font-weight="700" fill="#fafafa">GLYPHBOOK</text>
-  <text x="104" y="82" font-size="11" letter-spacing=".9" fill="#a1a1aa">MINECRAFT CHARACTER EXPLORER</text>
-  <text x="52" y="183" font-size="48" font-weight="700" letter-spacing="-1.5" fill="#fafafa">Every character.</text>
-  <text x="52" y="239" font-size="48" font-weight="700" letter-spacing="-1.5" fill="#a1a1aa">In its place.</text>
-  <path d="M53 275H105" stroke="#91bd79" stroke-width="3"/>
-  <text x="52" y="321" font-size="16" fill="#d4d4d8">Search, compare, and copy</text>
-  <text x="52" y="347" font-size="16" fill="#a1a1aa">Minecraft's font characters.</text>
-  <rect x="52" y="397" width="121" height="27" rx="6" fill="#18181b" stroke="#3f3f46"/>
-  <rect x="64" y="405" width="7" height="7" fill="#a8db8b"/>
-  <text x="81" y="415" font-size="11" font-weight="700" fill="#d4d4d8">JAVA EDITION</text>
-  <text x="193" y="415" font-size="11" fill="#a1a1aa">A field guide to glyphs</text>
-  <rect x="605" y="46" width="547" height="368" rx="12" fill="#111113" stroke="#333339"/>
-  <path d="M605 94H1152" stroke="#2b2b30"/>
-  <rect x="630" y="63" width="12" height="12" rx="2" fill="#a8db8b"/>
-  <text x="654" y="74" fill="#f4f4f5" font-size="14" font-weight="700">Character browser</text>
-  <text x="1127" y="74" text-anchor="end" fill="#a1a1aa" font-size="11">UNICODE  /  JAVA</text>
-  <text x="641" y="123" fill="#e4e4e7" font-size="12" font-weight="700">Explore the glyphs</text>
-  <text x="1095" y="123" text-anchor="end" fill="#a1a1aa" font-size="11">SYMBOLS  ·  SHAPES  ·  MORE</text>
-  ${tiles}
-  <rect id="selection" x="639" y="138" width="72" height="61" rx="8" fill="none" stroke="#a8db8b" stroke-width="2" opacity="1"/>
-  <rect id="cursor" x="827" y="354" width="10" height="10" fill="#a8db8b" opacity="1"/>
-  <path d="M630 342H1127" stroke="#2b2b30"/>
-  <text x="641" y="369" fill="#d4d4d8" font-size="12" font-weight="700">♥</text>
-  <text x="663" y="369" fill="#a1a1aa" font-size="11">BLACK HEART SUIT</text>
-  <text x="1104" y="369" text-anchor="end" fill="#a1a1aa" font-family="Consolas,monospace" font-size="11">U+2665</text>
-  <text x="641" y="395" fill="#8f8f99" font-size="10">ILLUSTRATIVE GLYPH GRID</text>
+  <text x="49" y="183" font-size="76" font-weight="700" letter-spacing="-3" fill="#fafafa">Glyphbook</text>
+  <text x="52" y="218" font-size="19" fill="#b0b0ba">A field guide to Minecraft characters.</text>
+  <rect x="52" y="249" width="8" height="8" fill="#a7d18e"/>
+  <text x="70" y="257" font-size="12" letter-spacing=".5" fill="#a1a1aa">JAVA EDITION  /  UNICODE</text>
+
+  <!-- A glyph catalog and details card echo the surrounding app workspace. -->
+  <rect x="594" y="84" width="168" height="171" rx="9" fill="#18181b" stroke="#414149"/>
+  <rect x="595" y="85" width="166" height="32" rx="8" fill="#27272a"/>
+  <text x="609" y="105" font-size="11" font-weight="700" fill="#e4e4e7">GLYPH LIBRARY</text>
+  <circle cx="745" cy="101" r="3" fill="#a7d18e"/>
+  ${grid}
+  <rect x="594" y="266" width="168" height="85" rx="9" fill="#18181b" stroke="#414149"/>
+  <text x="609" y="287" font-size="10" fill="#a1a1aa">SELECTED CHARACTER</text>
+  ${pixels(glyphs[0][1], 610, 302, 5, "#b3dc9c")}
+  <text x="649" y="311" font-size="11" font-weight="700" fill="#eeeeef">BLACK HEART</text>
+  <text x="649" y="328" font-family="Consolas,monospace" font-size="10" fill="#a1a1aa">U+2665</text>
+
+  <!-- Main workspace: a pixel specimen and a string being composed. -->
+  <rect x="779" y="48" width="374" height="303" rx="11" fill="#18181b" stroke="#414149"/>
+  <path d="M780 59Q780 49 790 49H1142Q1152 49 1152 59V79H780Z" fill="#27272a"/>
+  <circle cx="797" cy="64" r="3" fill="#71717a"/><circle cx="808" cy="64" r="3" fill="#71717a"/><circle cx="819" cy="64" r="3" fill="#71717a"/>
+  <text x="842" y="68" font-size="11" font-weight="700" fill="#d4d4d8">Glyphbook</text>
+  <rect x="800" y="98" width="332" height="132" rx="7" fill="#101012" stroke="#35353c"/>
+  <text x="817" y="119" font-size="10" fill="#a1a1aa">GLYPH PREVIEW</text>
+  ${pixels(glyphs[0][1], 916, 133, 14, "#d4e8c8")}
+  <text x="1115" y="214" text-anchor="end" font-family="Consolas,monospace" font-size="10" fill="#a1a1aa">U+2665</text>
+  <text x="801" y="253" font-size="11" font-weight="700" fill="#e4e4e7">String builder</text>
+  <text x="1130" y="253" text-anchor="end" font-size="10" fill="#a1a1aa">TYPE  /  COPY</text>
+  <rect x="800" y="264" width="332" height="58" rx="7" fill="#09090b" stroke="#3f3f46"/>
+  ${typed}
+  <rect id="caret" x="826" y="278" width="2" height="29" fill="#a7d18e"/>
+  <path d="M761 169H778" stroke="#71717a"/>
+  <path d="M773 165l5 4-5 4" fill="none" stroke="#a1a1aa" stroke-width="1.2"/>
 </g>
 </svg>`;
 
-const tracks = [
-  { target: { svgId: "selection" }, keyframes: [
-    { offset: 0, opacity: 1, easing: "ease-in-out" }, { offset: .5, opacity: .35, easing: "ease-in-out" }, { offset: 1, opacity: 1 }
-  ], timing: { duration: 3600, iterations: Infinity } },
-  { target: { svgId: "cursor" }, keyframes: [
-    { offset: 0, opacity: .15, easing: "ease-in-out" }, { offset: .5, opacity: .8, easing: "ease-in-out" }, { offset: 1, opacity: .15 }
-  ], timing: { duration: 3600, iterations: Infinity } }
+// Each character appears at a keystroke and remains until the loop resets.
+const starts = [.13, .26, .39, .52];
+const end = .91;
+const tracks = starts.map((start, i) => ({
+  target: { svgId: `typed-${i}` },
+  keyframes: [
+    { offset: 0, opacity: 0 }, { offset: start, opacity: 0 },
+    { offset: start + .01, opacity: 1 }, { offset: end, opacity: 1 },
+    { offset: .94, opacity: 0 }, { offset: 1, opacity: 0 }
+  ],
+  timing: { duration: 8000, iterations: Infinity }
+}));
+const caretPositions = [
+  [0, 826], [.13, 826], [.14, 877], [.26, 877], [.27, 929],
+  [.39, 929], [.40, 981], [.52, 981], [.53, 1033], [.91, 1033], [.94, 826], [1, 826]
 ];
+tracks.push({
+  target: { svgId: "caret" },
+  keyframes: caretPositions.map(([offset, x]) => ({ offset, x })),
+  timing: { duration: 8000, iterations: Infinity }
+});
 const result = compileSvgAnimation({ svg: base, tracks, options: { profile: "svg-image", mode: "exact-only" } });
 if (result.report.status !== "exact") throw new Error(JSON.stringify(result.report));
+const still = base.replace(/(id="typed-\d" opacity=")0"/g, '$11"').replace('id="caret" x="826"', 'id="caret" x="1033"');
 mkdirSync("assets", { recursive: true });
 writeFileSync("assets/glyphbook-hero.svg", result.svg);
+writeFileSync("assets/glyphbook-hero-still.svg", still);
 console.log(JSON.stringify(result.report, null, 2));

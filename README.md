@@ -1,5 +1,8 @@
 <p align="center">
-  <a href="https://thelabcorner.github.io/mcunicodemap/"><img src="assets/glyphbook-hero.svg" alt="Glyphbook — a field guide to Minecraft characters. An animated, pixel-inspired grid of symbols." width="100%" /></a>
+  <a href="https://thelabcorner.github.io/mcunicodemap/"><picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="assets/glyphbook-hero-still.svg" />
+    <img src="assets/glyphbook-hero.svg" alt="Glyphbook — a field guide to Minecraft characters. Pixel-inspired glyphs are typed into a string builder." width="100%" />
+  </picture></a>
 </p>
 
 <p align="center">
@@ -42,7 +45,7 @@ The indexer resolves font providers across Java Edition releases. In the browser
 
 Coverage is limited to the indexed vanilla Java Edition fonts. Resource packs, Bedrock Edition, and some rendering behaviors are outside the model; support in a font also does not guarantee that a particular game input accepts the character. See the [reference](docs/reference.md) for indexing, keyboard controls, caching, accuracy limits, and asset licensing.
 
-The hero is an illustration, not a rendering of the game's textures. Its animation is compiled with [PHASOR](https://github.com/thelabcorner/Phasor) into a standalone SVG. To rebuild it, check out PHASOR at commit `00c45d604b15c9178000f2b9d264e4b5a2deba2d`, run `npm ci && npm run build` there, then run `node scripts/build-readme-hero.mjs <path-to-phasor>` from this repository.
+The hero is an illustration, not a rendering of the game's textures. Its typing animation is compiled with [PHASOR](https://github.com/thelabcorner/Phasor) into a standalone SVG, with a still image for reduced-motion preferences. To rebuild both, check out PHASOR at commit `00c45d604b15c9178000f2b9d264e4b5a2deba2d`, run `npm ci && npm run build` there, then run `node scripts/build-readme-hero.mjs <path-to-phasor>` from this repository.
 
 ---
 
