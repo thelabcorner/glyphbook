@@ -8,13 +8,20 @@ import { RangeRequestsPlugin } from "workbox-range-requests";
 import { registerRoute } from "workbox-routing";
 import { CacheFirst, StaleWhileRevalidate } from "workbox-strategies";
 
+declare const __GLYPHBOOK_BUILD_ID__: string;
 declare const self: ServiceWorkerGlobalScope & { __WB_MANIFEST: (string | { url: string; revision: string | null })[] };
 
 // A new build takes over on the next load instead of waiting for every tab to close.
 self.skipWaiting();
 self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
 
-precacheAndRoute(self.__WB_MANIFEST);
+// injectManifest can mark the single-file index as revisionless. Stamp it with the build ID so changes
+// to metadata or the analytics tag invalidate the offline shell and reach returning visitors.
+const appShellManifest = self.__WB_MANIFEST.map((entry) => {
+  const file = typeof entry === "string" ? { url: entry, revision: null } : entry;
+  return file.url === "index.html" ? { ...file, revision: __GLYPHBOOK_BUILD_ID__ } : file;
+});
+precacheAndRoute(appShellManifest);
 cleanupOutdatedCaches();
 
 const MOJANG_HOST = /(^|\.)mojang\.com$/;
