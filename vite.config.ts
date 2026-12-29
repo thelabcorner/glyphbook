@@ -13,6 +13,10 @@ const __dirname = path.dirname(__filename);
 export default defineConfig({
   // Relative URLs: the site is served from a sub-path on GitHub Pages, and the service worker must resolve beside index.html.
   base: "./",
+  // Stamp the precached single-file shell with the Actions commit so shell-only changes reach existing installs.
+  define: {
+    __GLYPHBOOK_BUILD_ID__: JSON.stringify(process.env.GITHUB_SHA ?? Date.now().toString()),
+  },
   plugins: [
     react(),
     tailwindcss(),
@@ -37,4 +41,3 @@ export default defineConfig({
     },
   },
 });
-
